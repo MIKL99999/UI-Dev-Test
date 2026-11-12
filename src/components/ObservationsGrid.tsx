@@ -19,14 +19,15 @@ import {
 import {
   isQuantityColumn,
   QUANTITY_COLUMNS,
+  quantityOf,
   type Observation,
   type QuantityColumn,
 } from '../domain/index.ts';
 import type { SeriesObservations } from '../repository/index.ts';
 import { OVERSCAN, ROW_HEIGHT } from './gridLayout.ts';
 import {
-  navigate,
-  step,
+  moveByKey,
+  tabStep,
   type CellPosition,
   type GridSize,
 } from './gridNavigation.ts';
@@ -129,7 +130,7 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
     scrollMargin: ROW_HEIGHT,
     rangeExtractor: (range) => {
       const indexes = defaultRangeExtractor(range);
-      return indexes.includes(active.row)
+      return active.row >= range.count || indexes.includes(active.row)
         ? indexes
         : [...indexes, active.row].sort((a, b) => a - b);
     },
@@ -152,7 +153,7 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
   }
 
   function handleNavigate(event: KeyboardEvent): boolean {
-    const next = navigate(active, event, size);
+    const next = moveByKey(active, event, size);
     if (next) {
       moveTo(next);
     }
@@ -166,10 +167,10 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
 
   function endEdit(exit: EditExit): boolean {
     let next: CellPosition | null = active;
-    if (exit === 'enter') {
+    if (exit.by === 'enter') {
       next = { ...active, row: Math.min(active.row + 1, size.rows - 1) };
-    } else if (exit === 'tab' || exit === 'shiftTab') {
-      next = step(active, exit === 'tab' ? 1 : -1, size);
+    } else if (exit.by === 'tab') {
+      next = tabStep(active, exit.direction, size);
       if (!next) {
         // Past the first or the last cell, Tab leaves the grid.
         return false;
@@ -177,7 +178,7 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
     }
     setEditStart(null);
     // A blur means the focus already went elsewhere; leave it there.
-    if (exit !== 'blur') {
+    if (exit.by !== 'blur') {
       moveTo(next);
     }
     return true;
@@ -190,7 +191,8 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
   let offset = ROW_HEIGHT;
   for (const virtualRow of virtualizer.getVirtualItems()) {
     const row = rows[virtualRow.index];
-    // Never true: the index is below `count`. Narrows the type only.
+    // Never true: every index, the pinned one too, is below `count`. Narrows
+    // the type only.
     if (!row) {
       continue;
     }
@@ -243,8 +245,9 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
                 period: observation.TX_PERIOD,
                 column,
               }}
-              original={observation[column]}
+              original={quantityOf(observation, column)}
               label={`${QUANTITY_HEADERS[column]}, ${periodLabel}`}
+              alignClassName={alignClass(cell.column)}
               isActive={isActive}
               editStart={isActive ? editStart : null}
               onStartEdit={(start) => startEdit(position, start)}

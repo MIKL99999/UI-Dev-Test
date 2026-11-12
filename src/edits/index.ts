@@ -1,8 +1,7 @@
 export {
   createEditsStore,
-  sameQuantity,
+  type CellEdit,
   type EditsStore,
-  type Quantity,
 } from './editsStore.ts';
 export {
   EditsContext,

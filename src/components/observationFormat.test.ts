@@ -36,22 +36,24 @@ describe('formatEditableQuantity', () => {
 
   it('shows NULL as empty text', () => {
     expect(formatEditableQuantity(null)).toBe('');
-    expect(formatEditableQuantity(undefined)).toBe('');
   });
 });
 
 describe('parseEditableQuantity', () => {
   it('reads a number', () => {
-    expect(parseEditableQuantity('1234.5')).toBe(1234.5);
-    expect(parseEditableQuantity('.5')).toBe(0.5);
+    expect(parseEditableQuantity('1234.5')).toEqual({
+      valid: true,
+      value: 1234.5,
+    });
+    expect(parseEditableQuantity('.5')).toEqual({ valid: true, value: 0.5 });
   });
 
   it('reads empty text as NULL', () => {
-    expect(parseEditableQuantity('')).toBeNull();
+    expect(parseEditableQuantity('')).toEqual({ valid: true, value: null });
   });
 
   it('rejects text that is not a number', () => {
-    expect(parseEditableQuantity('.')).toBeUndefined();
-    expect(parseEditableQuantity('abc')).toBeUndefined();
+    expect(parseEditableQuantity('.')).toEqual({ valid: false });
+    expect(parseEditableQuantity('abc')).toEqual({ valid: false });
   });
 });

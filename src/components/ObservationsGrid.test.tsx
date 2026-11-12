@@ -154,19 +154,44 @@ describe('ObservationsGrid editing', () => {
     expect(cellAt(0, 0).textContent).toBe('42.50');
     expect(cellAt(0, 0).className).toContain('bg-edited');
     expect(cellAt(0, 0).title).toBe('Original: 1,234.50');
-    expect(store.getState().edits.get('1|2010-03|QY_SALES')).toBe(42.5);
+    expect(store.getState().edits.get('1|2010-03|QY_SALES')).toEqual({
+      value: 42.5,
+    });
   });
 
-  it('does not accept non-numeric characters', async () => {
+  it('keeps the value when non-numeric text is typed over the selection', async () => {
+    mockElementSize(640, 600);
+    const { store, user } = renderGrid(oneRow());
+
+    // The editor opens with the whole value selected.
+    await user.click(cellAt(0, 0));
+    await user.keyboard('abc-{Enter}');
+
+    expect(store.getState().edits.size).toBe(0);
+    expect(cellAt(0, 0).textContent).toBe('1,234.50');
+  });
+
+  it('keeps the value when non-numeric text is pasted over the selection', async () => {
     mockElementSize(640, 600);
     const { store, user } = renderGrid(oneRow());
 
     await user.click(cellAt(0, 0));
-    await user.keyboard('{Control>}a{/Control}abc-{Enter}');
+    await user.paste('12abc');
+    await user.keyboard('{Enter}');
 
-    // The letters and the minus were not typed, so the text was emptied
-    // only by the selection: that is an edit to NULL, not to "abc".
-    expect(store.getState().edits.get('1|2010-03|QY_SALES')).toBeNull();
+    expect(store.getState().edits.size).toBe(0);
+  });
+
+  it('stores a change in the decimals the editor shows', async () => {
+    mockElementSize(640, 600);
+    const { store, user } = renderGrid(oneRow());
+
+    await user.click(cellAt(0, 0));
+    await user.keyboard('1234.504{Enter}');
+
+    expect(store.getState().edits.get('1|2010-03|QY_SALES')).toEqual({
+      value: 1234.504,
+    });
   });
 
   it('keeps the value when only non-numeric text is typed over it', async () => {
@@ -211,7 +236,9 @@ describe('ObservationsGrid editing', () => {
     await user.keyboard('7');
     await user.click(document.body);
 
-    expect(store.getState().edits.get('1|2010-03|QY_SALES')).toBe(7);
+    expect(store.getState().edits.get('1|2010-03|QY_SALES')).toEqual({
+      value: 7,
+    });
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 

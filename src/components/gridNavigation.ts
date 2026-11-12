@@ -25,7 +25,7 @@ interface NavigationKey {
  * Where a key moves the focus from `from`, or `null` when the key is not a
  * navigation key. Moves stop at the edges of the grid.
  */
-export function navigate(
+export function moveByKey(
   from: CellPosition,
   { key, ctrlKey, metaKey }: NavigationKey,
   size: GridSize
@@ -58,7 +58,7 @@ export function navigate(
  * The next cell in reading order (Tab), or the previous one (Shift+Tab);
  * `null` past the first or the last cell, where the focus leaves the grid.
  */
-export function step(
+export function tabStep(
   from: CellPosition,
   direction: 1 | -1,
   size: GridSize

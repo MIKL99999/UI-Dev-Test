@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CellRef } from '../domain/index.ts';
-import { createEditsStore, sameQuantity } from './editsStore.ts';
+import { createEditsStore } from './editsStore.ts';
 
 const sales: CellRef = { seriesId: 1, period: '2010-03', column: 'QY_SALES' };
 const demand: CellRef = { ...sales, column: 'QY_DEMAND' };
@@ -15,7 +15,9 @@ describe('createEditsStore', () => {
 
     store.getState().actions.setValue(sales, 5, 10);
 
-    expect(store.getState().edits.get('1|2010-03|QY_SALES')).toBe(5);
+    expect(store.getState().edits.get('1|2010-03|QY_SALES')).toEqual({
+      value: 5,
+    });
   });
 
   it('records an edit to NULL', () => {
@@ -23,8 +25,9 @@ describe('createEditsStore', () => {
 
     store.getState().actions.setValue(sales, null, 10);
 
-    expect(store.getState().edits.has('1|2010-03|QY_SALES')).toBe(true);
-    expect(store.getState().edits.get('1|2010-03|QY_SALES')).toBeNull();
+    expect(store.getState().edits.get('1|2010-03|QY_SALES')).toEqual({
+      value: null,
+    });
   });
 
   it('removes the edit when the value is set back to the original', () => {
@@ -41,7 +44,7 @@ describe('createEditsStore', () => {
     const store = createEditsStore();
     const before = store.getState().edits;
 
-    store.getState().actions.setValue(sales, 138387505, 138387505.0000031);
+    store.getState().actions.setValue(sales, 0.3, 0.1 + 0.2);
 
     expect(store.getState().edits).toBe(before);
   });
@@ -54,7 +57,9 @@ describe('createEditsStore', () => {
     setValue(demand, 6, 10);
     setValue(sales, 10, 10);
 
-    expect([...store.getState().edits]).toEqual([['1|2010-03|QY_DEMAND', 6]]);
+    expect([...store.getState().edits]).toEqual([
+      ['1|2010-03|QY_DEMAND', { value: 6 }],
+    ]);
   });
 
   it('replaces the map instead of changing it, so selectors see the change', () => {
@@ -76,21 +81,5 @@ describe('createEditsStore', () => {
     reset();
 
     expect(store.getState().edits.size).toBe(0);
-  });
-});
-
-describe('sameQuantity', () => {
-  it('treats null and a missing value as the same', () => {
-    expect(sameQuantity(null, undefined)).toBe(true);
-  });
-
-  it('tells NULL from zero', () => {
-    expect(sameQuantity(null, 0)).toBe(false);
-    expect(sameQuantity(0, undefined)).toBe(false);
-  });
-
-  it('compares numbers to two decimals', () => {
-    expect(sameQuantity(1.004, 1)).toBe(true);
-    expect(sameQuantity(1.01, 1)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import { createContext, use } from 'react';
 import { useStore } from 'zustand';
 import { cellKey, type CellRef } from '../domain/index.ts';
-import type { EditsState, EditsStore } from './editsStore.ts';
+import type { CellEdit, EditsState, EditsStore } from './editsStore.ts';
 
 /**
  * Hands the edits store to the grid and the header. Render it as a provider:
@@ -19,10 +19,10 @@ function useEdits<T>(selector: (state: EditsState) => T): T {
 }
 
 /**
- * The edited value of one cell, or `undefined` when the cell is not edited.
- * A component re-renders only when this cell's edit changes.
+ * The edit of one cell, if it has one. A component re-renders only when this
+ * cell's edit changes.
  */
-export function useCellEdit(cell: CellRef): number | null | undefined {
+export function useCellEdit(cell: CellRef): CellEdit | undefined {
   const key = cellKey(cell);
   return useEdits((state) => state.edits.get(key));
 }

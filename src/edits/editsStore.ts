@@ -1,23 +1,28 @@
 import { createStore } from 'zustand';
-import { cellKey, type CellRef } from '../domain/index.ts';
+import {
+  cellKey,
+  sameQuantity,
+  type CellRef,
+  type Quantity,
+} from '../domain/index.ts';
 
-/** A quantity as the data holds it: a missing key and `null` both mean NULL. */
-export type Quantity = number | null | undefined;
+/** The edit of one cell. */
+export interface CellEdit {
+  readonly value: Quantity;
+}
 
 export interface EditsState {
   /**
-   * Edited values by cell key. A cell that is not in the map shows its
-   * original value; `null` is an edit to NULL. The original data is never
-   * touched: this map is an overlay on top of it.
+   * Edits by cell key. A cell without an entry shows its original value. The
+   * original data is never touched: this map is an overlay on top of it.
    */
-  readonly edits: ReadonlyMap<string, number | null>;
+  readonly edits: ReadonlyMap<string, CellEdit>;
   readonly actions: {
     /**
-     * Records the value of a cell. A value equal to the original (to the two
-     * decimals the grid shows) removes the edit, so the cell is no longer
-     * marked as changed.
+     * Records the value of a cell. A value equal to the original removes the
+     * edit, so the cell is no longer marked as changed.
      */
-    setValue(cell: CellRef, value: number | null, original: Quantity): void;
+    setValue(cell: CellRef, value: Quantity, original: Quantity): void;
     /** Discards every edit. */
     reset(): void;
   };
@@ -44,7 +49,7 @@ export function createEditsStore() {
           if (isOriginal) {
             next.delete(key);
           } else {
-            next.set(key, value);
+            next.set(key, { value });
           }
           return { edits: next };
         });
@@ -54,17 +59,4 @@ export function createEditsStore() {
       },
     },
   }));
-}
-
-/**
- * Whether two quantities look the same in the grid: both NULL, or equal when
- * rounded to the two decimals shown. The data holds values such as
- * `138387505.0000031`, which should not count as changed when typed as
- * `138387505`.
- */
-export function sameQuantity(a: Quantity, b: Quantity): boolean {
-  if (a == null || b == null) {
-    return a == null && b == null;
-  }
-  return Math.round(a * 100) === Math.round(b * 100);
 }
