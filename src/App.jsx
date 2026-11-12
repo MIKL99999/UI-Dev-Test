@@ -1,8 +1,6 @@
 import React from 'react';
 import dataSeries from './data/tblSeries.json';
 import dataHierarchy from './data/tblHierarchy.json';
-import dataLockedPeriods from './data/tblLockedPeriods.json';
-import dataObservations from './data/tblObservations.json';
 
 class App extends React.Component {
   constructor() {
