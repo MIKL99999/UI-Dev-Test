@@ -1,4 +1,8 @@
-import type { Observation, SeriesTree } from '../domain/index.ts';
+import type {
+  Observation,
+  QuantityColumn,
+  SeriesTree,
+} from '../domain/index.ts';
 
 /** Everything the grid needs to show one series. */
 export interface SeriesObservations {
@@ -6,7 +10,7 @@ export interface SeriesObservations {
   /** Monthly buckets ordered by period, oldest first. */
   readonly observations: readonly Observation[];
   /** Whether a column of one of the monthly buckets is locked for editing. */
-  isLocked(period: string, column: string): boolean;
+  isLocked(period: string, column: QuantityColumn): boolean;
 }
 
 /**
