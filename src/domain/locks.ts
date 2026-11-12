@@ -1,4 +1,9 @@
-import type { LockedPeriod, QuantityColumn } from './types.ts';
+import { cellKey } from './cellRef.ts';
+import {
+  isQuantityColumn,
+  type LockedPeriod,
+  type QuantityColumn,
+} from './types.ts';
 
 export interface LockIndex {
   /** Whether the given column of a monthly bucket is locked for editing. */
@@ -7,8 +12,9 @@ export interface LockIndex {
 
 /**
  * Indexes tblLockedPeriods once, so that every check afterwards is an O(1)
- * `Set` lookup by `series|period|column`. `TX_OPINION` is treated as a column
- * name, so a lock on any quantity column works, not only on `QY_SALES`.
+ * `Set` lookup by cell key. `TX_OPINION` is treated as a column name, so a
+ * lock on any quantity column works, not only on `QY_SALES`; a lock on a
+ * column the grid does not have is ignored.
  */
 export function buildLockIndex(
   lockedPeriods: readonly LockedPeriod[]
@@ -16,15 +22,19 @@ export function buildLockIndex(
   const keys = new Set<string>();
 
   for (const lock of lockedPeriods) {
-    keys.add(lockKey(lock.FK_SERIES, lock.TX_PERIOD, lock.TX_OPINION));
+    if (isQuantityColumn(lock.TX_OPINION)) {
+      keys.add(
+        cellKey({
+          seriesId: lock.FK_SERIES,
+          period: lock.TX_PERIOD,
+          column: lock.TX_OPINION,
+        })
+      );
+    }
   }
 
   return {
     isLocked: (seriesId, period, column) =>
-      keys.has(lockKey(seriesId, period, column)),
+      keys.has(cellKey({ seriesId, period, column })),
   };
-}
-
-function lockKey(seriesId: number, period: string, column: string): string {
-  return `${seriesId}|${period}|${column}`;
 }

@@ -56,7 +56,21 @@ const seriesHeading = (name: string) =>
 
 /** Data rows of the observations grid, without the header row. */
 const gridRows = () =>
-  within(screen.getByRole('table')).getAllByRole('row').slice(1);
+  within(screen.getByRole('grid')).getAllByRole('row').slice(1);
+
+/** Text of the period and the quantities of a grid row. */
+const rowTexts = (row: HTMLElement) =>
+  [
+    ...within(row).getAllByRole('rowheader'),
+    ...within(row).getAllByRole('gridcell'),
+  ].map((cell) => cell.textContent);
+
+/** Renders the app on the JSON files, tall enough for all 36 rows. */
+function renderAppOnJson() {
+  mockElementSize(640, 2000);
+  render(<App />, { wrapper: providersFor(createSeriesRepository()) });
+  return userEvent.setup();
+}
 
 function renderApp(overrides: Partial<SeriesRepository> = {}) {
   const repository = fakeRepository({
@@ -193,20 +207,12 @@ describe('App', () => {
   });
 
   it('shows the 36 months of a series from the JSON files as stored', async () => {
-    // Tall enough for every row, so the virtualized grid renders them all.
-    mockElementSize(640, 2000);
-    const repository = createSeriesRepository();
-    render(<App />, { wrapper: providersFor(repository) });
-    const user = userEvent.setup();
+    const user = renderAppOnJson();
 
     await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
     await seriesHeading('[US]');
 
-    const shown = gridRows().map((row) =>
-      within(row)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent)
-    );
+    const shown = gridRows().map(rowTexts);
 
     // Literal values from tblObservations.json; the export omits QY_SUPPLY
     // in the first months of this series.
@@ -228,6 +234,53 @@ describe('App', () => {
       '6,026,497.67',
       '0.00',
       '138,387,505.00',
+    ]);
+  });
+
+  it('keeps an edit after switching to another series and back', async () => {
+    const user = renderAppOnJson();
+    await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
+    await seriesHeading('[US]');
+
+    await user.click(within(gridRows()[0]!).getAllByRole('gridcell')[0]!);
+    await user.keyboard('42{Enter}');
+    await user.click(screen.getByRole('treeitem', { name: '[CA]' }));
+    await seriesHeading('[CA]');
+
+    // The other series shows its own data, not the edit.
+    expect(rowTexts(gridRows()[0]!)[1]).not.toBe('42.00');
+
+    await user.click(screen.getByRole('treeitem', { name: '[US]' }));
+    await seriesHeading('[US]');
+
+    expect(rowTexts(gridRows()[0]!)).toEqual([
+      'Mar 2010',
+      '42.00',
+      '6,390,700.00',
+      'NULL',
+    ]);
+  });
+
+  it('discards every edit with Reset changes', async () => {
+    const user = renderAppOnJson();
+    const reset = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Reset changes',
+    });
+    expect(reset.disabled).toBe(true);
+    await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
+    await seriesHeading('[US]');
+
+    await user.click(within(gridRows()[0]!).getAllByRole('gridcell')[0]!);
+    await user.keyboard('1{Tab}2{Enter}');
+
+    expect(reset.textContent).toBe('Reset changes (2)');
+
+    await user.click(reset);
+
+    expect(reset.disabled).toBe(true);
+    expect(rowTexts(gridRows()[0]!).slice(1, 3)).toEqual([
+      '10,606,477.38',
+      '6,390,700.00',
     ]);
   });
 });

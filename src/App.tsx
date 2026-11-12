@@ -5,8 +5,10 @@ import { AppLayout } from './components/AppLayout.tsx';
 import { AsyncBoundary } from './components/AsyncBoundary.tsx';
 import { EmptyState } from './components/EmptyState.tsx';
 import { ObservationsGrid } from './components/ObservationsGrid.tsx';
+import { ResetChangesButton } from './components/ResetChangesButton.tsx';
 import { SeriesTree } from './components/SeriesTree.tsx';
 import type { Series } from './domain/index.ts';
+import { createEditsStore, EditsContext } from './edits/index.ts';
 import { useObservations, useSeriesTree } from './repository/index.ts';
 
 /**
@@ -27,42 +29,47 @@ function App() {
   // the next one loads, instead of falling back to the loading message.
   const shown = useDeferredValue(settled);
   const isSwitching = shown !== selected;
+  // Cell edits live as long as the app, so they survive switching series.
+  const [editsStore] = useState(createEditsStore);
 
   return (
-    <AppLayout
-      navigator={
-        <AsyncBoundary
-          loadingMessage="Loading series…"
-          errorMessage="Could not load series"
-        >
-          <SeriesNavigator
-            selectedId={selected?.KY_ID ?? null}
-            onSelect={setSelected}
-          />
-        </AsyncBoundary>
-      }
-      content={
-        shown === null ? (
-          <EmptyState>Select a series</EmptyState>
-        ) : (
+    <EditsContext value={editsStore}>
+      <AppLayout
+        actions={<ResetChangesButton />}
+        navigator={
           <AsyncBoundary
-            loadingMessage="Loading observations…"
-            errorMessage="Could not load observations"
-            resetKeys={[shown.KY_ID]}
+            loadingMessage="Loading series…"
+            errorMessage="Could not load series"
           >
-            <div
-              aria-busy={isSwitching}
-              className={clsx(
-                'h-full transition-opacity',
-                isSwitching && 'opacity-50'
-              )}
-            >
-              <SeriesDetails series={shown} />
-            </div>
+            <SeriesNavigator
+              selectedId={selected?.KY_ID ?? null}
+              onSelect={setSelected}
+            />
           </AsyncBoundary>
-        )
-      }
-    />
+        }
+        content={
+          shown === null ? (
+            <EmptyState>Select a series</EmptyState>
+          ) : (
+            <AsyncBoundary
+              loadingMessage="Loading observations…"
+              errorMessage="Could not load observations"
+              resetKeys={[shown.KY_ID]}
+            >
+              <div
+                aria-busy={isSwitching}
+                className={clsx(
+                  'h-full transition-opacity',
+                  isSwitching && 'opacity-50'
+                )}
+              >
+                <SeriesDetails series={shown} />
+              </div>
+            </AsyncBoundary>
+          )
+        }
+      />
+    </EditsContext>
   );
 }
 
