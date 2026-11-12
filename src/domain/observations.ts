@@ -1,4 +1,5 @@
-import { EMPTY, groupBy } from './groupBy.ts';
+import { EMPTY_LIST } from './emptyList.ts';
+import { groupBy } from './groupBy.ts';
 import type { Observation } from './types.ts';
 
 export interface ObservationIndex {
@@ -26,7 +27,7 @@ export function indexObservations(
   }
 
   return {
-    getBySeries: (seriesId) => bySeries.get(seriesId) ?? EMPTY,
+    getBySeries: (seriesId) => bySeries.get(seriesId) ?? EMPTY_LIST,
   };
 }
 
