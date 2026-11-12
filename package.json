@@ -1,5 +1,7 @@
 {
-  "name": "vite-react-starter",
+  "name": "jgs-ui-dev-test",
+  "description": "John Galt Solutions - UI-Dev-Test",
+  "author": "Mikhail Radziukevich",
   "private": true,
   "version": "0.0.0",
   "type": "module",
