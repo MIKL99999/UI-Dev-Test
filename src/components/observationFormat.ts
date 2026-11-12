@@ -25,3 +25,32 @@ export function formatQuantity(value: number): string {
 export function formatPeriod(period: string): string {
   return periodFormat.format(new Date(`${period}-01T00:00:00Z`));
 }
+
+// No grouping, so the text can be edited and parsed back as a number.
+const editableQuantityFormat = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 6,
+  useGrouping: false,
+});
+
+/**
+ * Text of a quantity in the cell editor: the full value, rounded to six
+ * decimals to drop float noise, without trailing zeros or grouping; empty for
+ * NULL. `138387505.0000031` → `138387505.000003`, `1234.5` → `1234.5`.
+ */
+export function formatEditableQuantity(
+  value: number | null | undefined
+): string {
+  return value == null ? '' : editableQuantityFormat.format(value);
+}
+
+/**
+ * The value of the editor text: `null` for empty text, `undefined` when the
+ * text is not a number (such as a lone `.`).
+ */
+export function parseEditableQuantity(text: string): number | null | undefined {
+  if (text.trim() === '') {
+    return null;
+  }
+  const value = Number(text);
+  return Number.isFinite(value) ? value : undefined;
+}

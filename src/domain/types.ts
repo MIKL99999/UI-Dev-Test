@@ -18,6 +18,10 @@ export const QUANTITY_COLUMNS = ['QY_SALES', 'QY_DEMAND', 'QY_SUPPLY'] as const;
 
 export type QuantityColumn = (typeof QUANTITY_COLUMNS)[number];
 
+export function isQuantityColumn(name: string): name is QuantityColumn {
+  return (QUANTITY_COLUMNS as readonly string[]).includes(name);
+}
+
 /**
  * Row of tblObservations: one monthly bucket (`TX_PERIOD` is `YYYY-MM`).
  * The quantity columns are nullable in the database. In the JSON export a

@@ -7,21 +7,35 @@ import {
   type RowData,
   type TableFeatures,
 } from '@tanstack/react-table';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import clsx from 'clsx';
-import { useRef } from 'react';
 import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import {
+  isQuantityColumn,
   QUANTITY_COLUMNS,
   type Observation,
   type QuantityColumn,
 } from '../domain/index.ts';
 import type { SeriesObservations } from '../repository/index.ts';
-import { formatPeriod, formatQuantity } from './observationFormat.ts';
-
-/** Height in pixels of the header and of every row; cells hold one line. */
-export const ROW_HEIGHT = 32;
-/** Rows rendered beyond each edge of the view, so scrolling shows no gaps. */
-export const OVERSCAN = 10;
+import { OVERSCAN, ROW_HEIGHT } from './gridLayout.ts';
+import {
+  navigate,
+  step,
+  type CellPosition,
+  type GridSize,
+} from './gridNavigation.ts';
+import { formatPeriod } from './observationFormat.ts';
+import {
+  QuantityCell,
+  type EditExit,
+  type EditStart,
+} from './QuantityCell.tsx';
 
 // Adds `align` to the column `meta` of every table; the type parameters
 // must repeat those of the declaration being merged.
@@ -52,7 +66,9 @@ const QUANTITY_HEADERS: Record<QuantityColumn, string> = {
 };
 
 // The grid only shows rows in the order it gets them (the repository sorts
-// them by period), so it needs no table features such as sorting.
+// them by period), so it needs no table features such as sorting. The table
+// defines the columns and the rows; the grid renders the quantity cells
+// itself, because they need its focus and editing state.
 const features = tableFeatures({});
 const columnHelper = createColumnHelper<typeof features, Observation>();
 
@@ -65,7 +81,6 @@ const columns = columnHelper.columns([
     columnHelper.accessor(column, {
       header: QUANTITY_HEADERS[column],
       meta: { align: 'right' },
-      cell: (info) => <QuantityCell value={info.getValue()} />,
     })
   ),
 ]);
@@ -75,12 +90,22 @@ interface ObservationsGridProps {
 }
 
 /**
- * Monthly observations of one series as a table with a sticky header. Only
- * the rows in view are rendered; empty spacer rows above and below keep the
- * scroll height, so the browser still lays out the columns of a real table.
+ * Monthly observations of one series as an editable grid with a sticky
+ * header, following the ARIA grid pattern: one cell is in the tab order, the
+ * arrow keys move between the quantity cells, and a click or Enter edits one.
+ *
+ * Only the rows in view are rendered; empty spacer rows keep the scroll
+ * height, so the browser still lays out the columns of a real table. The row
+ * of the active cell is always rendered, so the tab stop and an open editor
+ * stay in the DOM while the grid scrolls.
  */
 export function ObservationsGrid({ data }: ObservationsGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<CellPosition>({ row: 0, column: 0 });
+  // Only the active cell can be edited, so this is all the editing state.
+  const [editStart, setEditStart] = useState<EditStart | null>(null);
+  // Set when the active cell should take the focus after the next render.
+  const focusPending = useRef(false);
 
   const table = useTable({
     features,
@@ -89,6 +114,10 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
     getRowId: (row) => row.TX_PERIOD,
   });
   const rows = table.getRowModel().rows;
+  const size: GridSize = {
+    rows: rows.length,
+    columns: QUANTITY_COLUMNS.length,
+  };
 
   // oxlint-disable-next-line react/incompatible-library -- the project does not use React Compiler.
   const virtualizer = useVirtualizer({
@@ -98,28 +127,162 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
     overscan: OVERSCAN,
     // The rows start below the header, which takes one row height.
     scrollMargin: ROW_HEIGHT,
+    rangeExtractor: (range) => {
+      const indexes = defaultRangeExtractor(range);
+      return indexes.includes(active.row)
+        ? indexes
+        : [...indexes, active.row].sort((a, b) => a - b);
+    },
   });
-  const virtualRows = virtualizer.getVirtualItems();
-  const firstRow = virtualRows[0];
-  const lastRow = virtualRows.at(-1);
-  const paddingTop = firstRow ? firstRow.start - ROW_HEIGHT : 0;
-  const paddingBottom = lastRow
-    ? virtualizer.getTotalSize() - (lastRow.end - ROW_HEIGHT)
-    : 0;
+
+  useLayoutEffect(() => {
+    if (!focusPending.current) {
+      return;
+    }
+    focusPending.current = false;
+    const cell = scrollRef.current?.querySelector<HTMLElement>('[data-active]');
+    cell?.focus({ preventScroll: true });
+    // The scroll padding of the container keeps it clear of the sticky header.
+    cell?.scrollIntoView({ block: 'nearest' });
+  });
+
+  function moveTo(position: CellPosition) {
+    setActive(position);
+    focusPending.current = true;
+  }
+
+  function handleNavigate(event: KeyboardEvent): boolean {
+    const next = navigate(active, event, size);
+    if (next) {
+      moveTo(next);
+    }
+    return next !== null;
+  }
+
+  function startEdit(position: CellPosition, start: EditStart) {
+    setActive(position);
+    setEditStart(start);
+  }
+
+  function endEdit(exit: EditExit): boolean {
+    let next: CellPosition | null = active;
+    if (exit === 'enter') {
+      next = { ...active, row: Math.min(active.row + 1, size.rows - 1) };
+    } else if (exit === 'tab' || exit === 'shiftTab') {
+      next = step(active, exit === 'tab' ? 1 : -1, size);
+      if (!next) {
+        // Past the first or the last cell, Tab leaves the grid.
+        return false;
+      }
+    }
+    setEditStart(null);
+    // A blur means the focus already went elsewhere; leave it there.
+    if (exit !== 'blur') {
+      moveTo(next);
+    }
+    return true;
+  }
+
   const columnCount = table.getAllLeafColumns().length;
+  // Spacer rows fill the gaps around the rendered rows: above and below
+  // them, and next to the active row when it is pinned away from the view.
+  const body: ReactNode[] = [];
+  let offset = ROW_HEIGHT;
+  for (const virtualRow of virtualizer.getVirtualItems()) {
+    const row = rows[virtualRow.index];
+    // Never true: the index is below `count`. Narrows the type only.
+    if (!row) {
+      continue;
+    }
+    if (virtualRow.start > offset) {
+      body.push(
+        <SpacerRow
+          key={`gap-${virtualRow.index}`}
+          height={virtualRow.start - offset}
+          span={columnCount}
+        />
+      );
+    }
+    offset = virtualRow.end;
+
+    const observation = row.original;
+    const periodLabel = formatPeriod(observation.TX_PERIOD);
+    body.push(
+      <tr
+        key={row.id}
+        aria-rowindex={virtualRow.index + 2}
+        style={{ height: ROW_HEIGHT }}
+      >
+        {row.getAllCells().map((cell) => {
+          const column = cell.column.id;
+          if (!isQuantityColumn(column)) {
+            return (
+              <th
+                key={cell.id}
+                scope="row"
+                className={clsx(
+                  'border-b border-border px-3 font-normal whitespace-nowrap',
+                  alignClass(cell.column)
+                )}
+              >
+                <table.FlexRender cell={cell} />
+              </th>
+            );
+          }
+          const position = {
+            row: virtualRow.index,
+            column: QUANTITY_COLUMNS.indexOf(column),
+          };
+          const isActive =
+            position.row === active.row && position.column === active.column;
+          return (
+            <QuantityCell
+              key={cell.id}
+              cell={{
+                seriesId: data.seriesId,
+                period: observation.TX_PERIOD,
+                column,
+              }}
+              original={observation[column]}
+              label={`${QUANTITY_HEADERS[column]}, ${periodLabel}`}
+              isActive={isActive}
+              editStart={isActive ? editStart : null}
+              onStartEdit={(start) => startEdit(position, start)}
+              onEndEdit={endEdit}
+              onNavigate={handleNavigate}
+            />
+          );
+        })}
+      </tr>
+    );
+  }
+  const bottomGap = virtualizer.getTotalSize() + ROW_HEIGHT - offset;
+  if (bottomGap > 0) {
+    body.push(
+      <SpacerRow key="gap-end" height={bottomGap} span={columnCount} />
+    );
+  }
 
   return (
-    <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
-      <table className="w-full max-w-160 border-separate border-spacing-0 text-sm">
+    <div
+      ref={scrollRef}
+      className="min-h-0 flex-1 overflow-auto"
+      style={{ scrollPaddingTop: ROW_HEIGHT }}
+    >
+      <table
+        role="grid"
+        aria-rowcount={rows.length + 1}
+        className="w-full max-w-160 border-separate border-spacing-0 text-sm"
+      >
         <thead>
           {table.getHeaderGroups().map((group) => (
-            <tr key={group.id}>
+            <tr key={group.id} aria-rowindex={1}>
               {group.headers.map((header) => (
                 <th
                   key={header.id}
                   scope="col"
                   className={clsx(
-                    'sticky top-0 border-b border-border bg-surface-muted px-3 font-medium',
+                    'sticky top-0 z-10 border-b border-border bg-surface-muted px-3 font-medium',
                     alignClass(header.column)
                   )}
                   style={{ height: ROW_HEIGHT }}
@@ -130,50 +293,13 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
             </tr>
           ))}
         </thead>
-        <tbody>
-          {paddingTop > 0 && (
-            <SpacerRow height={paddingTop} span={columnCount} />
-          )}
-          {virtualRows.map((virtualRow) => {
-            const row = rows[virtualRow.index];
-            // Never true: the index is below `count`. Narrows the type only.
-            if (!row) {
-              return null;
-            }
-            return (
-              <tr key={row.id} style={{ height: ROW_HEIGHT }}>
-                {row.getAllCells().map((cell) => (
-                  <td
-                    key={cell.id}
-                    className={clsx(
-                      'border-b border-border px-3 whitespace-nowrap',
-                      alignClass(cell.column)
-                    )}
-                  >
-                    <table.FlexRender cell={cell} />
-                  </td>
-                ))}
-              </tr>
-            );
-          })}
-          {paddingBottom > 0 && (
-            <SpacerRow height={paddingBottom} span={columnCount} />
-          )}
-        </tbody>
+        <tbody>{body}</tbody>
       </table>
     </div>
   );
 }
 
-/** A quantity, or a gray "NULL" when the value is null or missing. */
-function QuantityCell({ value }: { value: number | null | undefined }) {
-  if (value == null) {
-    return <span className="text-placeholder">NULL</span>;
-  }
-  return formatQuantity(value);
-}
-
-/** Empty row that stands in for the rows scrolled out of view. */
+/** Empty row that stands in for rows that are not rendered. */
 function SpacerRow({ height, span }: { height: number; span: number }) {
   return (
     <tr aria-hidden style={{ height }}>

@@ -18,6 +18,7 @@
   --color-accent: var(--color-sky-600);
   --color-accent-soft: var(--color-sky-100);
   --color-danger: var(--color-red-700);
+  --color-edited: var(--color-amber-100);
 }
 
 html,
