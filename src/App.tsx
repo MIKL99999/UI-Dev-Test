@@ -5,10 +5,10 @@ function App() {
   const tree = useSeriesTree();
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
-  if (tree.status === 'loading' || tree.status === 'idle') {
+  if (tree.isPending) {
     return <p role="status">Loading series…</p>;
   }
-  if (tree.status === 'error') {
+  if (tree.isError) {
     return <p role="alert">Could not load series: {tree.error.message}</p>;
   }
 
@@ -33,18 +33,18 @@ function App() {
 function ObservationsSummary({ seriesId }: { seriesId: number | null }) {
   const result = useObservations(seriesId);
 
-  switch (result.status) {
-    case 'idle':
-      return <p>Select a series</p>;
-    case 'loading':
-      return <p role="status">Loading observations…</p>;
-    case 'error':
-      return (
-        <p role="alert">Could not load observations: {result.error.message}</p>
-      );
-    case 'success':
-      return <p>{result.data.observations.length} monthly observations</p>;
+  if (seriesId === null) {
+    return <p>Select a series</p>;
   }
+  if (result.isPending) {
+    return <p role="status">Loading observations…</p>;
+  }
+  if (result.isError) {
+    return (
+      <p role="alert">Could not load observations: {result.error.message}</p>
+    );
+  }
+  return <p>{result.data.observations.length} monthly observations</p>;
 }
 
 export default App;

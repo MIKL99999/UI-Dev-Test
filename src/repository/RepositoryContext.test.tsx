@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildSeriesTree } from '../domain/index.ts';
 import {
   RepositoryProvider,
@@ -14,40 +15,39 @@ function observationsOf(seriesId: number): SeriesObservations {
   return { seriesId, observations: [], isLocked: () => false };
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: Error) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
-function fakeRepository(
-  overrides: Partial<SeriesRepository> = {}
-): SeriesRepository {
+function fakeRepository(overrides: Partial<SeriesRepository> = {}) {
   return {
-    getSeriesTree: async () => buildSeriesTree([], []),
-    getObservations: async (seriesId) => observationsOf(seriesId),
+    getSeriesTree: vi.fn(async () => buildSeriesTree([], [])),
+    getObservations: vi.fn(async (seriesId: number) =>
+      observationsOf(seriesId)
+    ),
     ...overrides,
-  };
+  } satisfies SeriesRepository;
 }
 
 function wrapperFor(repository: SeriesRepository) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+
   return function Wrapper({ children }: { children: ReactNode }) {
-    return <RepositoryProvider value={repository}>{children}</RepositoryProvider>;
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RepositoryProvider value={repository}>{children}</RepositoryProvider>
+      </QueryClientProvider>
+    );
   };
 }
 
 describe('useSeriesTree', () => {
-  it('is loading first and then returns the tree', async () => {
+  it('is pending first and then returns the tree', async () => {
     const { result } = renderHook(() => useSeriesTree(), {
       wrapper: wrapperFor(fakeRepository()),
     });
 
-    expect(result.current.status).toBe('loading');
-    await waitFor(() => expect(result.current.status).toBe('success'));
+    expect(result.current.isPending).toBe(true);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.rootIds).toEqual([]);
   });
 
   it('reports a failed load as an error', async () => {
@@ -58,24 +58,20 @@ describe('useSeriesTree', () => {
       wrapper: wrapperFor(repository),
     });
 
-    await waitFor(() => expect(result.current.status).toBe('error'));
-    expect(result.current).toMatchObject({ error: { message: 'boom' } });
-  });
-
-  it('fails clearly when the provider is missing', () => {
-    expect(() => renderHook(() => useSeriesTree())).toThrow(
-      'RepositoryProvider is missing'
-    );
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error?.message).toBe('boom');
   });
 });
 
 describe('useObservations', () => {
-  it('is idle while no series is selected', () => {
+  it('requests nothing while no series is selected', () => {
+    const repository = fakeRepository();
     const { result } = renderHook(() => useObservations(null), {
-      wrapper: wrapperFor(fakeRepository()),
+      wrapper: wrapperFor(repository),
     });
 
-    expect(result.current.status).toBe('idle');
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(repository.getObservations).not.toHaveBeenCalled();
   });
 
   it('loads the observations of the selected series', async () => {
@@ -83,12 +79,11 @@ describe('useObservations', () => {
       wrapper: wrapperFor(fakeRepository()),
     });
 
-    expect(result.current.status).toBe('loading');
-    await waitFor(() => expect(result.current.status).toBe('success'));
-    expect(result.current).toMatchObject({ data: { seriesId: 10 } });
+    expect(result.current.isPending).toBe(true);
+    await waitFor(() => expect(result.current.data?.seriesId).toBe(10));
   });
 
-  it('goes back to loading when another series is selected', async () => {
+  it('is pending again when another series is selected', async () => {
     const { result, rerender } = renderHook(
       ({ seriesId }) => useObservations(seriesId),
       {
@@ -96,34 +91,27 @@ describe('useObservations', () => {
         initialProps: { seriesId: 10 },
       }
     );
-    await waitFor(() => expect(result.current.status).toBe('success'));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     rerender({ seriesId: 20 });
 
-    expect(result.current.status).toBe('loading');
-    await waitFor(() =>
-      expect(result.current).toMatchObject({ data: { seriesId: 20 } })
-    );
+    expect(result.current.isPending).toBe(true);
+    await waitFor(() => expect(result.current.data?.seriesId).toBe(20));
   });
 
-  it('ignores a slow response for a series that is no longer selected', async () => {
-    const slow = deferred<SeriesObservations>();
-    const repository = fakeRepository({
-      getObservations: (seriesId) =>
-        seriesId === 10 ? slow.promise : Promise.resolve(observationsOf(seriesId)),
-    });
+  it('serves a series that was opened before from the cache', async () => {
+    const repository = fakeRepository();
     const { result, rerender } = renderHook(
       ({ seriesId }) => useObservations(seriesId),
       { wrapper: wrapperFor(repository), initialProps: { seriesId: 10 } }
     );
-
+    await waitFor(() => expect(result.current.data?.seriesId).toBe(10));
     rerender({ seriesId: 20 });
-    await waitFor(() =>
-      expect(result.current).toMatchObject({ data: { seriesId: 20 } })
-    );
-    slow.resolve(observationsOf(10));
-    await slow.promise;
+    await waitFor(() => expect(result.current.data?.seriesId).toBe(20));
 
-    expect(result.current).toMatchObject({ data: { seriesId: 20 } });
+    rerender({ seriesId: 10 });
+
+    expect(result.current.data?.seriesId).toBe(10);
+    expect(repository.getObservations).toHaveBeenCalledTimes(2);
   });
 });

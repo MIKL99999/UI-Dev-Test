@@ -1,7 +1,6 @@
-import { createContext, useCallback, useContext } from 'react';
-import type { SeriesTree } from '../domain/index.ts';
-import type { SeriesObservations, SeriesRepository } from './types.ts';
-import { useAsync, type AsyncState } from './useAsync.ts';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { createContext, useContext } from 'react';
+import type { SeriesRepository } from './types.ts';
 
 const RepositoryContext = createContext<SeriesRepository | null>(null);
 
@@ -15,20 +14,22 @@ function useRepository(): SeriesRepository {
   return repository;
 }
 
-export function useSeriesTree(): AsyncState<SeriesTree> {
+export function useSeriesTree() {
   const repository = useRepository();
-  const load = useCallback(() => repository.getSeriesTree(), [repository]);
-  return useAsync(load);
+  return useQuery({
+    queryKey: ['seriesTree'],
+    queryFn: () => repository.getSeriesTree(),
+  });
 }
 
-/** Observations of one series, or `idle` while no series is selected. */
-export function useObservations(
-  seriesId: number | null
-): AsyncState<SeriesObservations> {
+/** Observations of one series. Nothing is requested while `seriesId` is null. */
+export function useObservations(seriesId: number | null) {
   const repository = useRepository();
-  const load = useCallback(
-    () => repository.getObservations(seriesId ?? 0),
-    [repository, seriesId]
-  );
-  return useAsync(seriesId === null ? null : load);
+  return useQuery({
+    queryKey: ['observations', seriesId],
+    queryFn:
+      seriesId === null
+        ? skipToken
+        : () => repository.getObservations(seriesId),
+  });
 }

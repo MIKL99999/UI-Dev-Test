@@ -1,14 +1,22 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
-import { createSeriesRepository, RepositoryProvider } from './repository/index.ts';
+import {
+  createQueryClient,
+  createSeriesRepository,
+  RepositoryProvider,
+} from './repository/index.ts';
 
-const repository = createSeriesRepository();
+const queryClient = createQueryClient();
+const repository = createSeriesRepository(queryClient);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RepositoryProvider value={repository}>
-      <App />
-    </RepositoryProvider>
+    <QueryClientProvider client={queryClient}>
+      <RepositoryProvider value={repository}>
+        <App />
+      </RepositoryProvider>
+    </QueryClientProvider>
   </StrictMode>
 );
