@@ -20,10 +20,18 @@ interface SeriesTreeProps {
 }
 
 /** Row height in pixels; every row has one line of text. */
-const ROW_HEIGHT = 28;
+export const ROW_HEIGHT = 28;
+/** Left padding of a top-level row, in pixels. */
+const ROW_PADDING_START = 4;
 const INDENT_PER_LEVEL = 16;
+
+/** headless-tree identifies items by strings; series ids are numbers. */
+type ItemId = string;
+const toItemId = (seriesId: number): ItemId => String(seriesId);
+const toSeriesId = (itemId: ItemId): number => Number(itemId);
+
 /** headless-tree needs a single root; series ids start at 1. */
-const ROOT_ITEM_ID = String(ROOT_PARENT_ID);
+const ROOT_ITEM_ID = toItemId(ROOT_PARENT_ID);
 
 /**
  * Series hierarchy as a virtualized tree. Selection follows focus: clicking a
@@ -33,29 +41,29 @@ const ROOT_ITEM_ID = String(ROOT_PARENT_ID);
  */
 export function SeriesTree({ tree, selectedId, onSelect }: SeriesTreeProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const focusedItem = selectedId === null ? null : String(selectedId);
+  const selectedItemId = selectedId === null ? null : toItemId(selectedId);
 
-  const headlessTree = useTree<number>({
+  const treeInstance = useTree<number>({
     rootItemId: ROOT_ITEM_ID,
     dataLoader: {
-      getItem: Number,
+      getItem: toSeriesId,
       getChildren: (itemId) =>
         (itemId === ROOT_ITEM_ID
           ? tree.rootIds
-          : tree.getChildIds(Number(itemId))
-        ).map(String),
+          : tree.getChildIds(toSeriesId(itemId))
+        ).map(toItemId),
     },
     getItemName: (item) =>
       tree.getSeries(item.getItemData())?.TX_DESCRIPTION ?? '',
     isItemFolder: (item) => tree.hasChildren(item.getItemData()),
-    initialState: { expandedItems: tree.rootIds.map(String) },
+    initialState: { expandedItems: tree.rootIds.map(toItemId) },
     // The focused row is the selected series, so `App` owns this state.
-    state: { focusedItem },
+    state: { focusedItem: selectedItemId },
     setFocusedItem: (updater) => {
       const itemId =
-        typeof updater === 'function' ? updater(focusedItem) : updater;
+        typeof updater === 'function' ? updater(selectedItemId) : updater;
       if (itemId !== null) {
-        onSelect(Number(itemId));
+        onSelect(toSeriesId(itemId));
       }
     },
     scrollToItem: (item) => virtualizer.scrollToIndex(item.getItemMeta().index),
@@ -70,12 +78,24 @@ export function SeriesTree({ tree, selectedId, onSelect }: SeriesTreeProps) {
     features: [syncDataLoaderFeature, hotkeysCoreFeature],
   });
 
-  const items = headlessTree.getItems();
+  const items = treeInstance.getItems();
+  const selectedItem =
+    selectedItemId === null
+      ? null
+      : treeInstance.getItemInstance(selectedItemId);
   // -1 when nothing is selected, or the selected row is inside a collapsed node.
-  const focusedIndex =
-    focusedItem === null
-      ? -1
-      : headlessTree.getItemInstance(focusedItem).getItemMeta().index;
+  const selectedIndex = selectedItem?.getItemMeta().index ?? -1;
+
+  /**
+   * Expands or collapses a parent from its chevron. Like ArrowLeft, collapsing
+   * around the selected row selects the parent, so the selection stays visible.
+   */
+  function handleChevronClick(item: ItemInstance<number>) {
+    if (item.isExpanded() && selectedItem?.isDescendentOf(item.getId())) {
+      item.setFocused();
+    }
+    toggleExpanded(item);
+  }
 
   // oxlint-disable-next-line react/incompatible-library -- the project does not use React Compiler.
   const virtualizer = useVirtualizer({
@@ -83,20 +103,20 @@ export function SeriesTree({ tree, selectedId, onSelect }: SeriesTreeProps) {
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 10,
-    // Keep the focused row mounted when it is scrolled out of view, so the
-    // tree does not lose keyboard focus.
+    // Keep the selected (focused) row mounted when it is scrolled out of
+    // view, so the tree does not lose keyboard focus.
     rangeExtractor: (range) => {
       const indexes = defaultRangeExtractor(range);
-      return focusedIndex < 0 || indexes.includes(focusedIndex)
+      return selectedIndex < 0 || indexes.includes(selectedIndex)
         ? indexes
-        : [...indexes, focusedIndex].sort((a, b) => a - b);
+        : [...indexes, selectedIndex].sort((a, b) => a - b);
     },
   });
 
   return (
     <div ref={scrollRef} className="h-full overflow-auto">
       <div
-        {...headlessTree.getContainerProps('Series')}
+        {...treeInstance.getContainerProps('Series')}
         className="relative outline-none"
         style={{ height: virtualizer.getTotalSize() }}
       >
@@ -106,7 +126,7 @@ export function SeriesTree({ tree, selectedId, onSelect }: SeriesTreeProps) {
             return null;
           }
           const { level } = item.getItemMeta();
-          const isSelected = item.getId() === focusedItem;
+          const isSelected = item.getId() === selectedItemId;
 
           return (
             <div
@@ -124,29 +144,18 @@ export function SeriesTree({ tree, selectedId, onSelect }: SeriesTreeProps) {
               style={{
                 height: ROW_HEIGHT,
                 transform: `translateY(${row.start}px)`,
-                paddingLeft: 4 + level * INDENT_PER_LEVEL,
+                paddingLeft: ROW_PADDING_START + level * INDENT_PER_LEVEL,
               }}
             >
               {item.isFolder() ? (
                 <span
                   aria-hidden
-                  className="flex size-5 shrink-0 items-center justify-center rounded text-muted hover:bg-border"
+                  className="flex size-5 shrink-0 items-center justify-center rounded text-muted hover:bg-control-hover"
                   // Keep keyboard focus on the selected row.
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={(event) => {
                     event.stopPropagation();
-                    // Like ArrowLeft, collapsing around the selected row
-                    // selects the parent, so the selection stays visible.
-                    if (
-                      item.isExpanded() &&
-                      focusedItem !== null &&
-                      headlessTree
-                        .getItemInstance(focusedItem)
-                        .isDescendentOf(item.getId())
-                    ) {
-                      item.setFocused();
-                    }
-                    toggleExpanded(item);
+                    handleChevronClick(item);
                   }}
                 >
                   <ChevronRight

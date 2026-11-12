@@ -1,3 +1,4 @@
+import { useDebouncedValue } from '@tanstack/react-pacer';
 import clsx from 'clsx';
 import { useDeferredValue, useState } from 'react';
 import { AppLayout } from './components/AppLayout.tsx';
@@ -6,12 +7,23 @@ import { EmptyState } from './components/EmptyState.tsx';
 import { SeriesTree } from './components/SeriesTree.tsx';
 import { useObservations, useSeriesTree } from './repository/index.ts';
 
+/**
+ * How long the selection must rest before its observations load. Holding an
+ * arrow key in the tree then loads only the series it stops on.
+ */
+const SELECTION_DEBOUNCE_MS = 150;
+
 function App() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // The first change after a pause applies at once, so a click is not delayed.
+  const [settledId] = useDebouncedValue(selectedId, {
+    wait: SELECTION_DEBOUNCE_MS,
+    leading: true,
+  });
   // The tree shows the new selection at once, while the content pane renders
-  // the deferred one: it keeps the previous series on screen while the next
-  // one loads, instead of falling back to the loading message.
-  const shownId = useDeferredValue(selectedId);
+  // the settled one, deferred: it keeps the previous series on screen while
+  // the next one loads, instead of falling back to the loading message.
+  const shownId = useDeferredValue(settledId);
   const isSwitching = shownId !== selectedId;
 
   return (

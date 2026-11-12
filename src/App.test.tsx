@@ -103,6 +103,25 @@ describe('App', () => {
     expect(repository.getObservations).toHaveBeenCalledWith(2);
   });
 
+  it('skips the series the arrow keys pass over quickly', async () => {
+    const fourRoots = buildSeriesTree(
+      [1, 2, 3, 4].map((id) => ({ KY_ID: id, TX_DESCRIPTION: `[R${id}]` })),
+      [1, 2, 3, 4].map((id) => ({ FK_SERIES: id, FK_PARENT_SERIES: 0 }))
+    );
+    const { repository, user } = renderApp({
+      getSeriesTree: async () => fourRoots,
+    });
+    await screen.findByRole('treeitem', { name: '[R1]' });
+    await user.tab();
+
+    // The first step loads at once, the last one after the pause.
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+
+    expect(await screen.findByText('4 monthly observations')).toBeTruthy();
+    expect(repository.getObservations).toHaveBeenCalledWith(2);
+    expect(repository.getObservations).not.toHaveBeenCalledWith(3);
+  });
+
   it('keeps the previous series on screen while the next one loads', async () => {
     const slow = deferred<SeriesObservations>();
     const { user } = renderApp({

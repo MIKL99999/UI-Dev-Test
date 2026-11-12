@@ -10,10 +10,11 @@ import {
   type Series,
 } from '../domain/index.ts';
 import { mockElementSize } from '../test/layout.ts';
-import { SeriesTree } from './SeriesTree.tsx';
+import { ROW_HEIGHT, SeriesTree } from './SeriesTree.tsx';
 
-/** 20 rows of 28px fit into the scroll container. */
-const VIEWPORT_HEIGHT = 560;
+/** 20 rows fit into the scroll container. */
+const VISIBLE_ROWS = 20;
+const VIEWPORT_HEIGHT = VISIBLE_ROWS * ROW_HEIGHT;
 const SKU_COUNT = 335;
 
 beforeEach(() => {
@@ -109,7 +110,7 @@ describe('SeriesTree', () => {
     await user.click(chevronOf('[CA] [BIG]'));
 
     const rendered = screen.getAllByRole('treeitem');
-    expect(rendered.length).toBeGreaterThan(VIEWPORT_HEIGHT / 28);
+    expect(rendered.length).toBeGreaterThan(VISIBLE_ROWS);
     expect(rendered.length).toBeLessThan(50);
     expect(row('[CA] [BIG] [S1]')).toBeTruthy();
     expect(screen.queryByRole('treeitem', { name: '[US]' })).toBeNull();

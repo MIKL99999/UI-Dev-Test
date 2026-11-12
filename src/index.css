@@ -13,6 +13,7 @@
   --color-text: var(--color-slate-900);
   --color-muted: var(--color-slate-500);
   --color-border: var(--color-slate-200);
+  --color-control-hover: var(--color-slate-200);
   --color-accent: var(--color-sky-600);
   --color-accent-soft: var(--color-sky-100);
   --color-danger: var(--color-red-700);
