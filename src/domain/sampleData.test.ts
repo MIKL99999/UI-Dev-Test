@@ -13,6 +13,7 @@ describe('sample data', () => {
 
   it('places every series in a three-level tree with two roots', () => {
     expect(tree.skippedLinks).toEqual([]);
+    expect(tree.unreachableSeriesIds).toEqual([]);
     expect(
       tree.rootIds.map((id) => tree.getSeries(id)?.TX_DESCRIPTION)
     ).toEqual(['[CA]', '[US]']);
@@ -55,7 +56,14 @@ describe('sample data', () => {
   });
 
   it('indexes every locked period', () => {
-    expect(lockIndex.size).toBe(lockedPeriods.length);
+    expect(lockedPeriods.every((lock) => lock.TX_OPINION === 'QY_SALES')).toBe(
+      true
+    );
+    expect(
+      lockedPeriods.every((lock) =>
+        lockIndex.isLocked(lock.FK_SERIES, lock.TX_PERIOD, 'QY_SALES')
+      )
+    ).toBe(true);
     expect(lockIndex.isLocked(1007747, '2010-07', 'QY_SALES')).toBe(true);
     expect(lockIndex.isLocked(1007747, '2010-07', 'QY_DEMAND')).toBe(false);
     expect(lockIndex.isLocked(1007747, '2011-06', 'QY_SALES')).toBe(false);
