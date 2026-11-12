@@ -8,8 +8,8 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { NumericFormat } from 'react-number-format';
-import type { CellRef, Quantity } from '../domain/index.ts';
-import { useCellEdit, useEditActions } from '../edits/index.ts';
+import type { CellRef, Quantity } from '../domain';
+import { useCellEdit, useEditActions } from '../edits';
 import { ROW_HEIGHT } from './gridLayout.ts';
 import {
   formatEditableQuantity,

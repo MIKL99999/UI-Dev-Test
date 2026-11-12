@@ -22,8 +22,8 @@ import {
   quantityOf,
   type Observation,
   type QuantityColumn,
-} from '../domain/index.ts';
-import type { SeriesObservations } from '../repository/index.ts';
+} from '../domain';
+import type { SeriesObservations } from '../repository';
 import { OVERSCAN, ROW_HEIGHT } from './gridLayout.ts';
 import {
   moveByKey,

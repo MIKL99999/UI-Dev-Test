@@ -8,10 +8,7 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import clsx from 'clsx';
 import { ChevronRight } from 'lucide-react';
 import { useRef } from 'react';
-import {
-  ROOT_PARENT_ID,
-  type SeriesTree as SeriesTreeData,
-} from '../domain/index.ts';
+import { ROOT_PARENT_ID, type SeriesTree as SeriesTreeData } from '../domain';
 
 interface SeriesTreeProps {
   tree: SeriesTreeData;

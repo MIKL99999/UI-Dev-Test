@@ -1,10 +1,5 @@
 import { createStore } from 'zustand';
-import {
-  cellKey,
-  sameQuantity,
-  type CellRef,
-  type Quantity,
-} from '../domain/index.ts';
+import { cellKey, sameQuantity, type CellRef, type Quantity } from '../domain';
 
 /** The edit of one cell. */
 export interface CellEdit {

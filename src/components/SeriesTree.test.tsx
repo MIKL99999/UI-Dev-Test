@@ -8,7 +8,7 @@ import {
   ROOT_PARENT_ID,
   type HierarchyLink,
   type Series,
-} from '../domain/index.ts';
+} from '../domain';
 import { mockElementSize } from '../test/layout.ts';
 import { ROW_HEIGHT, SeriesTree } from './SeriesTree.tsx';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CellRef } from '../domain/index.ts';
+import type { CellRef } from '../domain';
 import { createEditsStore } from './editsStore.ts';
 
 const sales: CellRef = { seriesId: 1, period: '2010-03', column: 'QY_SALES' };

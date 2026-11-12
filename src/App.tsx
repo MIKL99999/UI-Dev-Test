@@ -7,9 +7,9 @@ import { EmptyState } from './components/EmptyState.tsx';
 import { ObservationsGrid } from './components/ObservationsGrid.tsx';
 import { ResetChangesButton } from './components/ResetChangesButton.tsx';
 import { SeriesTree } from './components/SeriesTree.tsx';
-import type { Series } from './domain/index.ts';
-import { createEditsStore, EditsContext } from './edits/index.ts';
-import { useObservations, useSeriesTree } from './repository/index.ts';
+import type { Series } from './domain';
+import { createEditsStore, EditsContext } from './edits';
+import { useObservations, useSeriesTree } from './repository';
 
 /**
  * How long the selection must rest before its observations load. Holding an

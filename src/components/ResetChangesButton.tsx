@@ -1,4 +1,4 @@
-import { useEditActions, useEditCount } from '../edits/index.ts';
+import { useEditActions, useEditCount } from '../edits';
 
 /**
  * Discards every cell edit, in all series. It shows how many cells are

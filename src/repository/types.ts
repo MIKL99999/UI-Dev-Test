@@ -1,8 +1,4 @@
-import type {
-  Observation,
-  QuantityColumn,
-  SeriesTree,
-} from '../domain/index.ts';
+import type { Observation, QuantityColumn, SeriesTree } from '../domain';
 
 /** Everything the grid needs to show one series. */
 export interface SeriesObservations {

@@ -1,6 +1,6 @@
 import { createContext, use } from 'react';
 import { useStore } from 'zustand';
-import { cellKey, type CellRef } from '../domain/index.ts';
+import { cellKey, type CellRef } from '../domain';
 import type { CellEdit, EditsState, EditsStore } from './editsStore.ts';
 
 /**
