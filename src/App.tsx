@@ -1,52 +1,62 @@
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { AsyncBoundary } from './components/AsyncBoundary.tsx';
 import { useObservations, useSeriesTree } from './repository/index.ts';
 
 function App() {
-  const tree = useSeriesTree();
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  return (
+    <AsyncBoundary
+      loadingMessage="Loading series…"
+      errorMessage="Could not load series"
+    >
+      <SeriesBrowser />
+    </AsyncBoundary>
+  );
+}
 
-  if (tree.isError) {
-    return <p role="alert">Could not load series: {tree.error.message}</p>;
-  }
-  if (!tree.data) {
-    return <p role="status">Loading series…</p>;
-  }
+function SeriesBrowser() {
+  const { data: tree } = useSeriesTree();
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Selecting inside a transition keeps the previous series on screen while
+  // the next one loads, instead of falling back to the loading message.
+  const [isSwitching, startTransition] = useTransition();
 
   return (
     <div>
       Series:
       <ul>
-        {tree.data.rootIds.map((id) => (
+        {tree.rootIds.map((id) => (
           <li key={id}>
-            <button type="button" onClick={() => setSelectedId(id)}>
-              {tree.data.getSeries(id)?.TX_DESCRIPTION}
+            <button
+              type="button"
+              onClick={() => startTransition(() => setSelectedId(id))}
+            >
+              {tree.getSeries(id)?.TX_DESCRIPTION}
             </button>
           </li>
         ))}
       </ul>
-      <ObservationsSummary seriesId={selectedId} />
+      {selectedId === null ? (
+        <p>Select a series</p>
+      ) : (
+        <AsyncBoundary
+          loadingMessage="Loading observations…"
+          errorMessage="Could not load observations"
+          resetKeys={[selectedId]}
+        >
+          <div aria-busy={isSwitching} style={{ opacity: isSwitching ? 0.5 : 1 }}>
+            <ObservationsSummary seriesId={selectedId} />
+          </div>
+        </AsyncBoundary>
+      )}
     </div>
   );
 }
 
 /** Placeholder for the observations grid, which replaces it later. */
-function ObservationsSummary({ seriesId }: { seriesId: number | null }) {
-  const observations = useObservations(seriesId);
+function ObservationsSummary({ seriesId }: { seriesId: number }) {
+  const { data } = useObservations(seriesId);
 
-  if (observations.isLoading) {
-    return <p role="status">Loading observations…</p>;
-  }
-  if (observations.isError) {
-    return (
-      <p role="alert">
-        Could not load observations: {observations.error.message}
-      </p>
-    );
-  }
-  if (!observations.data) {
-    return <p>Select a series</p>;
-  }
-  return <p>{observations.data.observations.length} monthly observations</p>;
+  return <p>{data.observations.length} monthly observations</p>;
 }
 
 export default App;

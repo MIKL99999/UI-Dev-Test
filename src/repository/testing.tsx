@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { vi } from 'vitest';
 import { buildSeriesTree } from '../domain/index.ts';
 import { createQueryClient } from './queryClient.ts';
-import { RepositoryProvider } from './RepositoryContext.ts';
+import { RepositoryContext } from './RepositoryContext.ts';
 import type { SeriesObservations, SeriesRepository } from './types.ts';
 
 /** Test helpers for code that reads data through the repository hooks. */
@@ -23,6 +23,17 @@ export function fakeRepository(overrides: Partial<SeriesRepository> = {}) {
   } satisfies SeriesRepository;
 }
 
+/** A promise that the test settles by hand, to hold a request open. */
+export function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 /**
  * Wrapper with the same providers as the application. It uses the real query
  * client settings, except that a failed request is not repeated, so error
@@ -37,7 +48,7 @@ export function providersFor(repository: SeriesRepository) {
   return function Providers({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <RepositoryProvider value={repository}>{children}</RepositoryProvider>
+        <RepositoryContext value={repository}>{children}</RepositoryContext>
       </QueryClientProvider>
     );
   };

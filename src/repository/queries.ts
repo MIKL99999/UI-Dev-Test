@@ -1,30 +1,24 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { queryKeys } from './queryKeys.ts';
 import { useRepository } from './RepositoryContext.ts';
 
 /**
- * Both hooks return the TanStack Query result. Use `isLoading`, `isError`
- * and `data` to pick what to render.
+ * Both hooks suspend while the data loads and throw when the load fails, so
+ * `data` is always defined. Render the component that calls them below a
+ * `Suspense` and an error boundary (see `AsyncBoundary`).
  */
 export function useSeriesTree() {
   const repository = useRepository();
-  return useQuery({
+  return useSuspenseQuery({
     queryKey: queryKeys.seriesTree(),
     queryFn: () => repository.getSeriesTree(),
   });
 }
 
-/**
- * Observations of one series. While `seriesId` is null nothing is requested:
- * `isLoading` is false and `data` is undefined.
- */
-export function useObservations(seriesId: number | null) {
+export function useObservations(seriesId: number) {
   const repository = useRepository();
-  return useQuery({
+  return useSuspenseQuery({
     queryKey: queryKeys.observations(seriesId),
-    queryFn:
-      seriesId === null
-        ? skipToken
-        : () => repository.getObservations(seriesId),
+    queryFn: () => repository.getObservations(seriesId),
   });
 }

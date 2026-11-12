@@ -5,7 +5,7 @@ import App from './App.tsx';
 import {
   createQueryClient,
   createSeriesRepository,
-  RepositoryProvider,
+  RepositoryContext,
 } from './repository/index.ts';
 
 const queryClient = createQueryClient();
@@ -14,9 +14,9 @@ const repository = createSeriesRepository();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RepositoryProvider value={repository}>
+      <RepositoryContext value={repository}>
         <App />
-      </RepositoryProvider>
+      </RepositoryContext>
     </QueryClientProvider>
   </StrictMode>
 );
