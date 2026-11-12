@@ -12,6 +12,7 @@
   --color-on-header: var(--color-white);
   --color-text: var(--color-slate-900);
   --color-muted: var(--color-slate-500);
+  --color-placeholder: var(--color-slate-400);
   --color-border: var(--color-slate-200);
   --color-control-hover: var(--color-slate-200);
   --color-accent: var(--color-sky-600);
