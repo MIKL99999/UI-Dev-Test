@@ -1,0 +1,25 @@
+@import 'tailwindcss';
+
+/*
+ * Semantic colors. Components use these names (bg-surface, text-muted,
+ * bg-locked…) instead of palette colors, so the look of a state is defined
+ * in one place.
+ */
+@theme {
+  --color-surface: var(--color-white);
+  --color-surface-muted: var(--color-slate-50);
+  --color-header: var(--color-slate-800);
+  --color-on-header: var(--color-white);
+  --color-text: var(--color-slate-900);
+  --color-muted: var(--color-slate-500);
+  --color-border: var(--color-slate-200);
+  --color-accent: var(--color-sky-600);
+  --color-accent-soft: var(--color-sky-100);
+  --color-danger: var(--color-red-700);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}

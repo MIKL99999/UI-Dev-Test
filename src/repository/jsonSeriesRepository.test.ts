@@ -90,7 +90,9 @@ describe('createSeriesRepository', () => {
       .fn<TableLoaders['loadObservations']>()
       .mockRejectedValueOnce(new Error('network down'))
       .mockResolvedValue([{ FK_SERIES: 10, TX_PERIOD: '2011-01' }]);
-    const repository = createSeriesRepository(fakeLoaders({ loadObservations }));
+    const repository = createSeriesRepository(
+      fakeLoaders({ loadObservations })
+    );
 
     await expect(repository.getObservations(10)).rejects.toThrow(
       'network down'
