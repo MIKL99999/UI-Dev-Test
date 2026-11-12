@@ -17,6 +17,4 @@ export function groupBy<K, T>(
 
   return groups;
 }
-
-/** Shared result for lookups that find nothing. */
-export const EMPTY: readonly never[] = Object.freeze([]);
+

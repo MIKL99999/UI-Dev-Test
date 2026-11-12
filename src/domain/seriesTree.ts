@@ -1,4 +1,4 @@
-import { EMPTY } from './groupBy.ts';
+import { EMPTY_LIST } from './emptyList.ts';
 import { ROOT_PARENT_ID, type HierarchyLink, type Series } from './types.ts';
 
 export interface SeriesTree {
@@ -88,7 +88,7 @@ export function buildSeriesTree(
     skippedLinks,
     unreachableSeriesIds: findUnreachable(seriesById, rootIds, childIdsByParent),
     getSeries: (id) => seriesById.get(id),
-    getChildIds: (id) => childIdsByParent.get(id) ?? EMPTY,
+    getChildIds: (id) => childIdsByParent.get(id) ?? EMPTY_LIST,
     getParentId: (id) => parentById.get(id),
     hasChildren: (id) => childIdsByParent.has(id),
   };
@@ -104,7 +104,7 @@ function findUnreachable(
 
   for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
     reachable.add(id);
-    pending.push(...(childIdsByParent.get(id) ?? EMPTY));
+    pending.push(...(childIdsByParent.get(id) ?? EMPTY_LIST));
   }
 
   const unreachable: number[] = [];
