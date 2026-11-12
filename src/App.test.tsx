@@ -14,10 +14,12 @@ import {
   observationsOf,
   providersFor,
 } from './repository/testing.tsx';
+import { mockElementSize } from './test/layout.ts';
 
 // React reports every error caught by an error boundary on console.error.
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  mockElementSize(360, 600);
 });
 
 afterEach(() => {
@@ -62,8 +64,8 @@ describe('App', () => {
     renderApp();
 
     expect(screen.getByRole('status').textContent).toBe('Loading series…');
-    expect(await screen.findByRole('button', { name: '[CA]' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '[US]' })).toBeTruthy();
+    expect(await screen.findByRole('treeitem', { name: '[CA]' })).toBeTruthy();
+    expect(screen.getByRole('treeitem', { name: '[US]' })).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
   });
 
@@ -79,14 +81,14 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: 'Retry' }));
 
-    expect(await screen.findByRole('button', { name: '[CA]' })).toBeTruthy();
+    expect(await screen.findByRole('treeitem', { name: '[CA]' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('asks to select a series and requests no observations before that', async () => {
     const { repository } = renderApp();
 
-    await screen.findByRole('button', { name: '[CA]' });
+    await screen.findByRole('treeitem', { name: '[CA]' });
 
     expect(screen.getByText('Select a series')).toBeTruthy();
     expect(repository.getObservations).not.toHaveBeenCalled();
@@ -95,10 +97,29 @@ describe('App', () => {
   it('loads the observations of the series that was clicked', async () => {
     const { repository, user } = renderApp();
 
-    await user.click(await screen.findByRole('button', { name: '[US]' }));
+    await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
 
     expect(await screen.findByText('2 monthly observations')).toBeTruthy();
     expect(repository.getObservations).toHaveBeenCalledWith(2);
+  });
+
+  it('skips the series the arrow keys pass over quickly', async () => {
+    const fourRoots = buildSeriesTree(
+      [1, 2, 3, 4].map((id) => ({ KY_ID: id, TX_DESCRIPTION: `[R${id}]` })),
+      [1, 2, 3, 4].map((id) => ({ FK_SERIES: id, FK_PARENT_SERIES: 0 }))
+    );
+    const { repository, user } = renderApp({
+      getSeriesTree: async () => fourRoots,
+    });
+    await screen.findByRole('treeitem', { name: '[R1]' });
+    await user.tab();
+
+    // The first step loads at once, the last one after the pause.
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+
+    expect(await screen.findByText('4 monthly observations')).toBeTruthy();
+    expect(repository.getObservations).toHaveBeenCalledWith(2);
+    expect(repository.getObservations).not.toHaveBeenCalledWith(3);
   });
 
   it('keeps the previous series on screen while the next one loads', async () => {
@@ -107,10 +128,10 @@ describe('App', () => {
       getObservations: (seriesId) =>
         seriesId === 2 ? slow.promise : Promise.resolve(rowsFor(seriesId)),
     });
-    await user.click(await screen.findByRole('button', { name: '[CA]' }));
+    await user.click(await screen.findByRole('treeitem', { name: '[CA]' }));
     const shown = await screen.findByText('1 monthly observations');
 
-    await user.click(screen.getByRole('button', { name: '[US]' }));
+    await user.click(screen.getByRole('treeitem', { name: '[US]' }));
 
     expect(screen.getByText('1 monthly observations')).toBe(shown);
     expect(shown.closest('[aria-busy]')?.getAttribute('aria-busy')).toBe(
@@ -133,13 +154,13 @@ describe('App', () => {
       .mockImplementation(async (seriesId) => rowsFor(seriesId));
     const { user } = renderApp({ getObservations });
 
-    await user.click(await screen.findByRole('button', { name: '[US]' }));
+    await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(
       'Could not load observations: chunk failed'
     );
-    expect(screen.getByRole('button', { name: '[CA]' })).toBeTruthy();
+    expect(screen.getByRole('treeitem', { name: '[CA]' })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Retry' }));
 
@@ -152,10 +173,10 @@ describe('App', () => {
       .mockRejectedValueOnce(new Error('chunk failed'))
       .mockImplementation(async (seriesId) => rowsFor(seriesId));
     const { user } = renderApp({ getObservations });
-    await user.click(await screen.findByRole('button', { name: '[US]' }));
+    await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
     await screen.findByRole('alert');
 
-    await user.click(screen.getByRole('button', { name: '[CA]' }));
+    await user.click(screen.getByRole('treeitem', { name: '[CA]' }));
 
     expect(await screen.findByText('1 monthly observations')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();

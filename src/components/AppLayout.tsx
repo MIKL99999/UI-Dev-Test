@@ -40,7 +40,7 @@ export function AppLayout({ navigator, content, actions }: AppLayoutProps) {
         className="min-h-0 flex-1"
       >
         <Panel id="navigator" defaultSize={360} minSize={220}>
-          <nav aria-label="Series" className="h-full overflow-auto">
+          <nav aria-label="Series" className="h-full overflow-hidden">
             {navigator}
           </nav>
         </Panel>
