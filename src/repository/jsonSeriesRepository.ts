@@ -50,7 +50,7 @@ export function createSeriesRepository(
   const tableCache = new QueryClient();
 
   const fetchObservationTables = () =>
-    tableCache.fetchQuery({
+    tableCache.query({
       queryKey: ['observationTables'],
       queryFn: async () => {
         const [observations, lockedPeriods] = await Promise.all([
@@ -62,7 +62,7 @@ export function createSeriesRepository(
           locks: buildLockIndex(lockedPeriods),
         };
       },
-      staleTime: Infinity,
+      staleTime: 'static',
       gcTime: Infinity,
     });
 
