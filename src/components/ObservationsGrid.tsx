@@ -93,7 +93,8 @@ interface ObservationsGridProps {
 /**
  * Monthly observations of one series as an editable grid with a sticky
  * header, following the ARIA grid pattern: one cell is in the tab order, the
- * arrow keys move between the quantity cells, and a click or Enter edits one.
+ * arrow keys move between the quantity cells, and a click or Enter edits one
+ * that is not locked.
  *
  * Only the rows in view are rendered; empty spacer rows keep the scroll
  * height, so the browser still lays out the columns of a real table. The row
@@ -248,6 +249,7 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
               original={quantityOf(observation, column)}
               label={`${QUANTITY_HEADERS[column]}, ${periodLabel}`}
               alignClassName={alignClass(cell.column)}
+              locked={data.isLocked(observation.TX_PERIOD, column)}
               isActive={isActive}
               editStart={isActive ? editStart : null}
               onStartEdit={(start) => startEdit(position, start)}

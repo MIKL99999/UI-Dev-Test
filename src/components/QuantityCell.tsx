@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { Lock } from 'lucide-react';
 import {
   useLayoutEffect,
   useRef,
@@ -43,6 +44,8 @@ interface QuantityCellProps {
   label: string;
   /** Alignment classes of the column (`meta.align`); the editor inherits them. */
   alignClassName: string;
+  /** Whether the cell is locked: it can be focused but never edited. */
+  locked: boolean;
   /** Whether the cell is the one the grid keeps in the tab order. */
   isActive: boolean;
   /** How the editor opened, while the cell is edited; otherwise `null`. */
@@ -63,12 +66,16 @@ interface QuantityCellProps {
  * edited value when there is one, otherwise the original. A click, Enter, F2
  * or typing a digit opens the editor. An edited cell is highlighted, and its
  * tooltip shows the original value.
+ *
+ * A locked cell is read-only: it is gray with a lock icon, and nothing opens
+ * its editor, but the arrow keys still move the focus to it.
  */
 export function QuantityCell({
   cell,
   original,
   label,
   alignClassName,
+  locked,
   isActive,
   editStart,
   onStartEdit,
@@ -90,16 +97,22 @@ export function QuantityCell({
     }
   }
 
+  function startEdit(start: EditStart) {
+    if (!locked && !editStart) {
+      onStartEdit(start);
+    }
+  }
+
   // Keys typed in the editor stop there, so these are keys on the cell.
   function handleKeyDown(event: KeyboardEvent<HTMLTableCellElement>) {
     const isPlainKey = !event.altKey && !event.ctrlKey && !event.metaKey;
     if (isPlainKey && (event.key === 'Enter' || event.key === 'F2')) {
       event.preventDefault();
-      onStartEdit({ text: valueText, selectAll: true });
+      startEdit({ text: valueText, selectAll: true });
     } else if (isPlainKey && NUMBER_KEY.test(event.key)) {
       // The typed character starts the new value, as in a spreadsheet.
       event.preventDefault();
-      onStartEdit({ text: event.key, selectAll: false });
+      startEdit({ text: event.key, selectAll: false });
     } else if (onNavigate(event)) {
       event.preventDefault();
     }
@@ -110,21 +123,32 @@ export function QuantityCell({
       role="gridcell"
       tabIndex={isActive && !editStart ? 0 : -1}
       data-active={isActive || undefined}
-      title={edit && `Original: ${formatQuantityOrNull(original)}`}
+      aria-readonly={locked || undefined}
+      title={
+        edit
+          ? `Original: ${formatQuantityOrNull(original)}`
+          : locked
+            ? 'Locked'
+            : undefined
+      }
       className={clsx(
-        'cursor-text border-b border-border whitespace-nowrap',
+        'relative border-b border-border whitespace-nowrap',
         'focus:outline-2 focus:-outline-offset-2 focus:outline-accent',
+        locked ? 'cursor-not-allowed' : 'cursor-text',
         alignClassName,
         editStart ? 'p-0' : 'px-3',
-        edit && 'bg-edited'
+        edit ? 'bg-edited' : locked && 'bg-locked'
       )}
-      onClick={() => {
-        if (!editStart) {
-          onStartEdit({ text: valueText, selectAll: true });
-        }
-      }}
+      onClick={() => startEdit({ text: valueText, selectAll: true })}
       onKeyDown={handleKeyDown}
     >
+      {locked && (
+        <Lock
+          aria-hidden
+          size={12}
+          className="absolute top-1/2 left-2 -translate-y-1/2 text-muted"
+        />
+      )}
       {editStart ? (
         <QuantityEditor
           start={editStart}

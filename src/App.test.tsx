@@ -242,21 +242,22 @@ describe('App', () => {
     await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
     await seriesHeading('[US]');
 
-    await user.click(within(gridRows()[0]!).getAllByRole('gridcell')[0]!);
+    // Sales of Mar 2010 is locked in the data, so this edits Demand.
+    await user.click(within(gridRows()[0]!).getAllByRole('gridcell')[1]!);
     await user.keyboard('42{Enter}');
     await user.click(screen.getByRole('treeitem', { name: '[CA]' }));
     await seriesHeading('[CA]');
 
     // The other series shows its own data, not the edit.
-    expect(rowTexts(gridRows()[0]!)[1]).not.toBe('42.00');
+    expect(rowTexts(gridRows()[0]!)[2]).not.toBe('42.00');
 
     await user.click(screen.getByRole('treeitem', { name: '[US]' }));
     await seriesHeading('[US]');
 
     expect(rowTexts(gridRows()[0]!)).toEqual([
       'Mar 2010',
+      '10,606,477.38',
       '42.00',
-      '6,390,700.00',
       'NULL',
     ]);
   });
@@ -270,7 +271,8 @@ describe('App', () => {
     await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
     await seriesHeading('[US]');
 
-    await user.click(within(gridRows()[0]!).getAllByRole('gridcell')[0]!);
+    // Demand and Supply; Sales of Mar 2010 is locked in the data.
+    await user.click(within(gridRows()[0]!).getAllByRole('gridcell')[1]!);
     await user.keyboard('1{Tab}2{Enter}');
 
     expect(reset.textContent).toBe('Reset changes (2)');
@@ -278,9 +280,49 @@ describe('App', () => {
     await user.click(reset);
 
     expect(reset.disabled).toBe(true);
-    expect(rowTexts(gridRows()[0]!).slice(1, 3)).toEqual([
-      '10,606,477.38',
-      '6,390,700.00',
+    expect(rowTexts(gridRows()[0]!).slice(2)).toEqual(['6,390,700.00', 'NULL']);
+  });
+
+  it('locks the Sales periods listed in the JSON files', async () => {
+    const user = renderAppOnJson();
+    const customer = await screen.findByRole('treeitem', {
+      name: '[CA] [ZELLERS INC. - CANADA]',
+    });
+    // The first child of a tree row is its chevron, which expands it.
+    await user.click(customer.firstElementChild!);
+    await user.click(
+      await screen.findByRole('treeitem', {
+        name: '[CA] [ZELLERS INC. - CANADA] [S3]',
+      })
+    );
+    await seriesHeading('[CA] [ZELLERS INC. - CANADA] [S3]');
+
+    // tblLockedPeriods.json locks Sales from Mar to Dec 2010 in this series.
+    const lockedPeriods = gridRows()
+      .filter(
+        (row) =>
+          within(row)
+            .getAllByRole('gridcell')[0]!
+            .getAttribute('aria-readonly') === 'true'
+      )
+      .map((row) => within(row).getByRole('rowheader').textContent);
+    expect(lockedPeriods).toEqual([
+      'Mar 2010',
+      'Apr 2010',
+      'May 2010',
+      'Jun 2010',
+      'Jul 2010',
+      'Aug 2010',
+      'Sep 2010',
+      'Oct 2010',
+      'Nov 2010',
+      'Dec 2010',
     ]);
+    // Demand and Supply of the same months are not locked.
+    expect(
+      gridRows()
+        .flatMap((row) => within(row).getAllByRole('gridcell').slice(1))
+        .some((cell) => cell.hasAttribute('aria-readonly'))
+    ).toBe(false);
   });
 });

@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Observation } from '../domain/index.ts';
+import type { SeriesObservations } from '../repository/index.ts';
 import { createEditsStore, EditsContext } from '../edits/index.ts';
 import { observationsOf } from '../repository/testing.tsx';
 import { mockElementSize } from '../test/layout.ts';
@@ -14,11 +15,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderGrid(observations: Observation[]) {
+function renderGrid(
+  observations: Observation[],
+  isLocked: SeriesObservations['isLocked'] = () => false
+) {
   const store = createEditsStore();
   render(
     <EditsContext value={store}>
-      <ObservationsGrid data={{ ...observationsOf(1), observations }} />
+      <ObservationsGrid
+        data={{ ...observationsOf(1), observations, isLocked }}
+      />
     </EditsContext>
   );
   return { store, user: userEvent.setup() };
@@ -339,5 +345,67 @@ describe('ObservationsGrid keyboard', () => {
     expect(
       screen.getByRole('textbox', { name: 'Supply, Dec 2012' })
     ).toBeTruthy();
+  });
+});
+
+describe('ObservationsGrid locked cells', () => {
+  // A lock on Demand, not Sales, shows that any quantity column can be locked.
+  const demandLocked: SeriesObservations['isLocked'] = (period, column) =>
+    period === '2010-03' && column === 'QY_DEMAND';
+
+  it('marks a locked cell as read-only, and only that cell', () => {
+    mockElementSize(640, 600);
+    renderGrid(oneRow(), demandLocked);
+
+    expect(cellAt(0, 1).getAttribute('aria-readonly')).toBe('true');
+    expect(cellAt(0, 1).className).toContain('bg-locked');
+    expect(cellAt(0, 1).title).toBe('Locked');
+    expect(cellAt(0, 0).hasAttribute('aria-readonly')).toBe(false);
+    expect(cellAt(0, 2).hasAttribute('aria-readonly')).toBe(false);
+  });
+
+  it('does not open the editor of a locked cell on click', async () => {
+    mockElementSize(640, 600);
+    const { user } = renderGrid(oneRow(), demandLocked);
+
+    await user.click(cellAt(0, 1));
+
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('does not open the editor of a locked cell from the keyboard', async () => {
+    mockElementSize(640, 600);
+    const { store, user } = renderGrid(oneRow(), demandLocked);
+    await user.tab();
+
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(cellAt(0, 1));
+
+    await user.keyboard('{Enter}{F2}7');
+
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(cellAt(0, 1).textContent).toBe('10.00');
+    expect(store.getState().edits.size).toBe(0);
+  });
+
+  it('still edits the cells next to a locked one', async () => {
+    mockElementSize(640, 600);
+    const { user } = renderGrid(oneRow(), demandLocked);
+
+    await user.click(cellAt(0, 2));
+    await user.keyboard('5{Enter}');
+
+    expect(cellAt(0, 2).textContent).toBe('5.00');
+  });
+
+  it('moves the focus onto a locked cell after Tab, without editing it', async () => {
+    mockElementSize(640, 600);
+    const { user } = renderGrid(oneRow(), demandLocked);
+
+    await user.click(cellAt(0, 0));
+    await user.keyboard('5{Tab}');
+
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(document.activeElement).toBe(cellAt(0, 1));
   });
 });
