@@ -12,6 +12,8 @@ interface AsyncBoundaryProps {
   children: ReactNode;
 }
 
+const CENTERED = 'flex h-full flex-col items-center justify-center gap-3 p-6';
+
 /**
  * Loading and error states for components that read data with a suspense
  * query. "Retry" clears the failed query, so the content loads again.
@@ -29,17 +31,29 @@ export function AsyncBoundary({
           onReset={reset}
           resetKeys={resetKeys}
           fallbackRender={({ error, resetErrorBoundary }) => (
-            <div role="alert">
-              <p>
+            <div role="alert" className={CENTERED}>
+              <p className="text-danger">
                 {errorMessage}: {getErrorMessage(error) ?? 'unknown error'}
               </p>
-              <button type="button" onClick={resetErrorBoundary}>
+              <button
+                type="button"
+                className="rounded border border-border px-3 py-1 hover:bg-surface-muted"
+                onClick={resetErrorBoundary}
+              >
                 Retry
               </button>
             </div>
           )}
         >
-          <Suspense fallback={<p role="status">{loadingMessage}</p>}>
+          <Suspense
+            fallback={
+              <div className={CENTERED}>
+                <p role="status" className="text-muted">
+                  {loadingMessage}
+                </p>
+              </div>
+            }
+          >
             {children}
           </Suspense>
         </ErrorBoundary>

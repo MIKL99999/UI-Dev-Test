@@ -113,13 +113,17 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: '[US]' }));
 
     expect(screen.getByText('1 monthly observations')).toBe(shown);
-    expect(shown.parentElement?.getAttribute('aria-busy')).toBe('true');
+    expect(shown.closest('[aria-busy]')?.getAttribute('aria-busy')).toBe(
+      'true'
+    );
     expect(screen.queryByText('Loading observations…')).toBeNull();
 
     slow.resolve(rowsFor(2));
 
     const next = await screen.findByText('2 monthly observations');
-    expect(next.parentElement?.getAttribute('aria-busy')).toBe('false');
+    expect(next.closest('[aria-busy]')?.getAttribute('aria-busy')).toBe(
+      'false'
+    );
   });
 
   it('shows an error when observations cannot be loaded, and retries', async () => {

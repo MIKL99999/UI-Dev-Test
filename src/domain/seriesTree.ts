@@ -23,7 +23,10 @@ export interface SeriesTree {
   hasChildren(id: number): boolean;
 }
 
-const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+const collator = new Intl.Collator('en', {
+  numeric: true,
+  sensitivity: 'base',
+});
 
 /**
  * Indexes tblSeries and tblHierarchy once, so that every tree lookup
@@ -86,7 +89,11 @@ export function buildSeriesTree(
   return {
     rootIds,
     skippedLinks,
-    unreachableSeriesIds: findUnreachable(seriesById, rootIds, childIdsByParent),
+    unreachableSeriesIds: findUnreachable(
+      seriesById,
+      rootIds,
+      childIdsByParent
+    ),
     getSeries: (id) => seriesById.get(id),
     getChildIds: (id) => childIdsByParent.get(id) ?? EMPTY_LIST,
     getParentId: (id) => parentById.get(id),
