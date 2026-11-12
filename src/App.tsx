@@ -6,6 +6,7 @@ import { AsyncBoundary } from './components/AsyncBoundary.tsx';
 import { EmptyState } from './components/EmptyState.tsx';
 import { ObservationsGrid } from './components/ObservationsGrid.tsx';
 import { SeriesTree } from './components/SeriesTree.tsx';
+import type { Series } from './domain/index.ts';
 import { useObservations, useSeriesTree } from './repository/index.ts';
 
 /**
@@ -15,17 +16,17 @@ import { useObservations, useSeriesTree } from './repository/index.ts';
 const SELECTION_DEBOUNCE_MS = 150;
 
 function App() {
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<Series | null>(null);
   // The first change after a pause applies at once, so a click is not delayed.
-  const [settledId] = useDebouncedValue(selectedId, {
+  const [settled] = useDebouncedValue(selected, {
     wait: SELECTION_DEBOUNCE_MS,
     leading: true,
   });
   // The tree shows the new selection at once, while the content pane renders
   // the settled one, deferred: it keeps the previous series on screen while
   // the next one loads, instead of falling back to the loading message.
-  const shownId = useDeferredValue(settledId);
-  const isSwitching = shownId !== selectedId;
+  const shown = useDeferredValue(settled);
+  const isSwitching = shown !== selected;
 
   return (
     <AppLayout
@@ -34,17 +35,20 @@ function App() {
           loadingMessage="Loading series…"
           errorMessage="Could not load series"
         >
-          <SeriesNavigator selectedId={selectedId} onSelect={setSelectedId} />
+          <SeriesNavigator
+            selectedId={selected?.KY_ID ?? null}
+            onSelect={setSelected}
+          />
         </AsyncBoundary>
       }
       content={
-        shownId === null ? (
+        shown === null ? (
           <EmptyState>Select a series</EmptyState>
         ) : (
           <AsyncBoundary
             loadingMessage="Loading observations…"
             errorMessage="Could not load observations"
-            resetKeys={[shownId]}
+            resetKeys={[shown.KY_ID]}
           >
             <div
               aria-busy={isSwitching}
@@ -53,7 +57,7 @@ function App() {
                 isSwitching && 'opacity-50'
               )}
             >
-              <SeriesDetails seriesId={shownId} />
+              <SeriesDetails series={shown} />
             </div>
           </AsyncBoundary>
         )
@@ -64,30 +68,39 @@ function App() {
 
 interface SeriesNavigatorProps {
   selectedId: number | null;
-  onSelect: (seriesId: number) => void;
+  onSelect: (series: Series) => void;
 }
 
-function SeriesNavigator(props: SeriesNavigatorProps) {
+/** Loads the series tree and reports the selected series as a whole row. */
+function SeriesNavigator({ selectedId, onSelect }: SeriesNavigatorProps) {
   const { data: tree } = useSeriesTree();
-  return <SeriesTree tree={tree} {...props} />;
+
+  function handleSelect(seriesId: number) {
+    const series = tree.getSeries(seriesId);
+    if (series) {
+      onSelect(series);
+    }
+  }
+
+  return (
+    <SeriesTree tree={tree} selectedId={selectedId} onSelect={handleSelect} />
+  );
 }
 
 /** Description of the series above the grid of its monthly observations. */
-function SeriesDetails({ seriesId }: { seriesId: number }) {
-  // The navigator has already loaded the tree, so this reads the cache.
-  const { data: tree } = useSeriesTree();
-  const { data } = useObservations(seriesId);
+function SeriesDetails({ series }: { series: Series }) {
+  const { data } = useObservations(series.KY_ID);
 
   return (
     <section className="flex h-full flex-col">
       <h2 className="border-b border-border px-4 py-3 font-semibold">
-        {tree.getSeries(seriesId)?.TX_DESCRIPTION}
+        {series.TX_DESCRIPTION}
       </h2>
       {data.observations.length === 0 ? (
         <EmptyState>No observations</EmptyState>
       ) : (
         // A new key per series starts the grid scrolled to the top.
-        <ObservationsGrid key={seriesId} data={data} />
+        <ObservationsGrid key={series.KY_ID} data={data} />
       )}
     </section>
   );

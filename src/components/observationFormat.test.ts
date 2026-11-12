@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPeriod, formatQuantity } from './format.ts';
+import { formatPeriod, formatQuantity } from './observationFormat.ts';
 
 describe('formatQuantity', () => {
   it('shows two decimals and groups thousands', () => {
@@ -14,9 +14,5 @@ describe('formatPeriod', () => {
     expect(formatPeriod('2010-03')).toBe('Mar 2010');
     expect(formatPeriod('2013-02')).toBe('Feb 2013');
     expect(formatPeriod('2012-12')).toBe('Dec 2012');
-  });
-
-  it('shows any other text as it is', () => {
-    expect(formatPeriod('Q1 2010')).toBe('Q1 2010');
   });
 });

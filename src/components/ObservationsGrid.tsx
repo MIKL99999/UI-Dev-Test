@@ -2,6 +2,10 @@ import {
   createColumnHelper,
   tableFeatures,
   useTable,
+  type CellData,
+  type Column,
+  type RowData,
+  type TableFeatures,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import clsx from 'clsx';
@@ -12,10 +16,34 @@ import {
   type QuantityColumn,
 } from '../domain/index.ts';
 import type { SeriesObservations } from '../repository/index.ts';
-import { formatPeriod, formatQuantity } from './format.ts';
+import { formatPeriod, formatQuantity } from './observationFormat.ts';
 
 /** Height in pixels of the header and of every row; cells hold one line. */
 export const ROW_HEIGHT = 32;
+/** Rows rendered beyond each edge of the view, so scrolling shows no gaps. */
+export const OVERSCAN = 10;
+
+// Adds `align` to the column `meta` of every table; the type parameters
+// must repeat those of the declaration being merged.
+declare module '@tanstack/react-table' {
+  interface ColumnMeta<
+    in out TFeatures extends TableFeatures,
+    in out TData extends RowData,
+    TValue extends CellData = CellData,
+  > {
+    /** Text alignment of the header and the cells; left when not set. */
+    align?: 'left' | 'right';
+  }
+}
+
+const ALIGN_CLASSES = {
+  left: 'text-left',
+  right: 'text-right tabular-nums',
+} as const;
+
+function alignClass(column: Column<typeof features, Observation, unknown>) {
+  return ALIGN_CLASSES[column.columnDef.meta?.align ?? 'left'];
+}
 
 const QUANTITY_HEADERS: Record<QuantityColumn, string> = {
   QY_SALES: 'Sales',
@@ -36,13 +64,11 @@ const columns = columnHelper.columns([
   ...QUANTITY_COLUMNS.map((column) =>
     columnHelper.accessor(column, {
       header: QUANTITY_HEADERS[column],
+      meta: { align: 'right' },
       cell: (info) => <QuantityCell value={info.getValue()} />,
     })
   ),
 ]);
-
-const isQuantityColumn = (columnId: string) =>
-  (QUANTITY_COLUMNS as readonly string[]).includes(columnId);
 
 interface ObservationsGridProps {
   data: SeriesObservations;
@@ -69,7 +95,7 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    overscan: 10,
+    overscan: OVERSCAN,
     // The rows start below the header, which takes one row height.
     scrollMargin: ROW_HEIGHT,
   });
@@ -80,27 +106,21 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
   const paddingBottom = lastRow
     ? virtualizer.getTotalSize() - (lastRow.end - ROW_HEIGHT)
     : 0;
-  const columnCount = columns.length;
+  const columnCount = table.getAllLeafColumns().length;
 
   return (
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
-      <table
-        // The header row is row 1, data rows follow.
-        aria-rowcount={rows.length + 1}
-        className="w-full max-w-160 border-separate border-spacing-0 text-sm"
-      >
+      <table className="w-full max-w-160 border-separate border-spacing-0 text-sm">
         <thead>
           {table.getHeaderGroups().map((group) => (
-            <tr key={group.id} aria-rowindex={1}>
+            <tr key={group.id}>
               {group.headers.map((header) => (
                 <th
                   key={header.id}
                   scope="col"
                   className={clsx(
                     'sticky top-0 border-b border-border bg-surface-muted px-3 font-medium',
-                    isQuantityColumn(header.column.id)
-                      ? 'text-right'
-                      : 'text-left'
+                    alignClass(header.column)
                   )}
                   style={{ height: ROW_HEIGHT }}
                 >
@@ -116,24 +136,18 @@ export function ObservationsGrid({ data }: ObservationsGridProps) {
           )}
           {virtualRows.map((virtualRow) => {
             const row = rows[virtualRow.index];
+            // Never true: the index is below `count`. Narrows the type only.
             if (!row) {
               return null;
             }
             return (
-              <tr
-                key={row.id}
-                aria-rowindex={virtualRow.index + 2}
-                className="hover:bg-surface-muted"
-                style={{ height: ROW_HEIGHT }}
-              >
+              <tr key={row.id} style={{ height: ROW_HEIGHT }}>
                 {row.getAllCells().map((cell) => (
                   <td
                     key={cell.id}
                     className={clsx(
                       'border-b border-border px-3 whitespace-nowrap',
-                      isQuantityColumn(cell.column.id)
-                        ? 'text-right tabular-nums'
-                        : 'text-left'
+                      alignClass(cell.column)
                     )}
                   >
                     <table.FlexRender cell={cell} />

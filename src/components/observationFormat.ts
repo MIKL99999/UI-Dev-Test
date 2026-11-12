@@ -1,5 +1,5 @@
 /**
- * Display formats of the grid. The locale is fixed, so the grid looks the
+ * Display formats of observation periods and quantities. The locale is fixed, so the grid looks the
  * same in every browser. The formatters are created once, because creating an
  * `Intl` formatter is far slower than calling one.
  */
@@ -21,11 +21,7 @@ export function formatQuantity(value: number): string {
   return quantityFormat.format(value);
 }
 
-/** `2010-03` → `Mar 2010`. Text that is not `YYYY-MM` is shown as it is. */
+/** `2010-03` → `Mar 2010`. Periods are `YYYY-MM`, as in the data. */
 export function formatPeriod(period: string): string {
-  const match = /^(\d{4})-(\d{2})$/.exec(period);
-  if (!match) {
-    return period;
-  }
-  return periodFormat.format(Date.UTC(Number(match[1]), Number(match[2]) - 1));
+  return periodFormat.format(new Date(`${period}-01T00:00:00Z`));
 }

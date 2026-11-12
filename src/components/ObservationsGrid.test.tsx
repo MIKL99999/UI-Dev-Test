@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Observation } from '../domain/index.ts';
 import { observationsOf } from '../repository/testing.tsx';
 import { mockElementSize } from '../test/layout.ts';
-import { ObservationsGrid, ROW_HEIGHT } from './ObservationsGrid.tsx';
+import { ObservationsGrid, OVERSCAN, ROW_HEIGHT } from './ObservationsGrid.tsx';
 
 afterEach(() => {
   cleanup();
@@ -90,11 +90,11 @@ describe('ObservationsGrid', () => {
     expect(rows[35]?.[0]).toBe('Dec 2012');
   });
 
-  it('renders only the rows in view and reports the full row count', () => {
+  it('renders only the rows in view plus the overscan', () => {
+    // The header and four rows fit in the view.
     mockElementSize(640, 5 * ROW_HEIGHT);
     renderGrid(months(36));
 
-    expect(cellTexts().length).toBeLessThan(36);
-    expect(screen.getByRole('table').getAttribute('aria-rowcount')).toBe('37');
+    expect(cellTexts()).toHaveLength(4 + OVERSCAN);
   });
 });

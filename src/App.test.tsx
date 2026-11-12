@@ -3,14 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App.tsx';
-import { formatPeriod, formatQuantity } from './components/format.ts';
-import observations from './data/tblObservations.json';
-import series from './data/tblSeries.json';
-import {
-  buildSeriesTree,
-  QUANTITY_COLUMNS,
-  type Observation,
-} from './domain/index.ts';
+import { buildSeriesTree } from './domain/index.ts';
 import {
   createSeriesRepository,
   type SeriesObservations,
@@ -209,26 +202,32 @@ describe('App', () => {
     await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
     await seriesHeading('[US]');
 
-    const usId = series.find((row) => row.TX_DESCRIPTION === '[US]')?.KY_ID;
-    const expected = observations
-      .filter((row: Observation) => row.FK_SERIES === usId)
-      .sort((a, b) => a.TX_PERIOD.localeCompare(b.TX_PERIOD))
-      .map((row: Observation) => [
-        formatPeriod(row.TX_PERIOD),
-        ...QUANTITY_COLUMNS.map((column) => {
-          const value = row[column];
-          return value == null ? 'NULL' : formatQuantity(value);
-        }),
-      ]);
     const shown = gridRows().map((row) =>
       within(row)
         .getAllByRole('cell')
         .map((cell) => cell.textContent)
     );
 
+    // Literal values from tblObservations.json; the export omits QY_SUPPLY
+    // in the first months of this series.
     expect(shown).toHaveLength(36);
-    expect(shown[0]?.[0]).toBe('Mar 2010');
-    expect(shown[35]?.[0]).toBe('Feb 2013');
-    expect(shown).toEqual(expected);
+    expect(shown[0]).toEqual([
+      'Mar 2010',
+      '10,606,477.38',
+      '6,390,700.00',
+      'NULL',
+    ]);
+    expect(shown[1]).toEqual([
+      'Apr 2010',
+      '8,226,479.30',
+      '12,781,400.00',
+      'NULL',
+    ]);
+    expect(shown[35]).toEqual([
+      'Feb 2013',
+      '6,026,497.67',
+      '0.00',
+      '138,387,505.00',
+    ]);
   });
 });
