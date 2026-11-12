@@ -2,9 +2,9 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Observation } from '../domain/index.ts';
-import type { SeriesObservations } from '../repository/index.ts';
-import { createEditsStore, EditsContext } from '../edits/index.ts';
+import type { Observation } from '../domain';
+import type { SeriesObservations } from '../repository';
+import { createEditsStore, EditsContext } from '../edits';
 import { observationsOf } from '../repository/testing.tsx';
 import { mockElementSize } from '../test/layout.ts';
 import { OVERSCAN, ROW_HEIGHT } from './gridLayout.ts';

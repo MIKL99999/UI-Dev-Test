@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { vi } from 'vitest';
-import { buildSeriesTree } from '../domain/index.ts';
+import { buildSeriesTree } from '../domain';
 import { createQueryClient } from './queryClient.ts';
 import { RepositoryContext } from './RepositoryContext.ts';
 import type { SeriesObservations, SeriesRepository } from './types.ts';

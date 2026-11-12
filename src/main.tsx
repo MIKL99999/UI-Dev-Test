@@ -7,7 +7,7 @@ import {
   createQueryClient,
   createSeriesRepository,
   RepositoryContext,
-} from './repository/index.ts';
+} from './repository';
 
 const queryClient = createQueryClient();
 const repository = createSeriesRepository();

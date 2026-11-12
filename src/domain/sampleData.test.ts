@@ -3,7 +3,7 @@ import hierarchy from '../data/tblHierarchy.json';
 import lockedPeriods from '../data/tblLockedPeriods.json';
 import observations from '../data/tblObservations.json';
 import series from '../data/tblSeries.json';
-import { buildLockIndex, buildSeriesTree, indexObservations } from './index.ts';
+import { buildLockIndex, buildSeriesTree, indexObservations } from '.';
 
 /** Checks the indexes against the JSON files shipped with the assignment. */
 describe('sample data', () => {

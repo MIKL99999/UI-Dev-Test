@@ -9,7 +9,7 @@ import {
   type LockedPeriod,
   type Observation,
   type Series,
-} from '../domain/index.ts';
+} from '../domain';
 import type { SeriesRepository } from './types.ts';
 
 /** Where the raw tables come from. */

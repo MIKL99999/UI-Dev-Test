@@ -4,7 +4,7 @@
  * `Intl` formatter is far slower than calling one.
  */
 
-import { QUANTITY_PRECISION, type Quantity } from '../domain/index.ts';
+import { QUANTITY_PRECISION, type Quantity } from '../domain';
 
 const quantityFormat = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 2,
