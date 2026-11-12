@@ -1,4 +1,3 @@
-import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createSeriesRepository,
@@ -28,14 +27,10 @@ function fakeLoaders(overrides: Partial<TableLoaders> = {}) {
   } satisfies TableLoaders;
 }
 
-function createRepository(loaders: TableLoaders) {
-  return createSeriesRepository(new QueryClient(), loaders);
-}
-
 describe('createSeriesRepository', () => {
   it('builds the series tree without loading observations', async () => {
     const loaders = fakeLoaders();
-    const repository = createRepository(loaders);
+    const repository = createSeriesRepository(loaders);
 
     const tree = await repository.getSeriesTree();
 
@@ -46,7 +41,7 @@ describe('createSeriesRepository', () => {
   });
 
   it('returns the observations of one series ordered by period', async () => {
-    const repository = createRepository(fakeLoaders());
+    const repository = createSeriesRepository(fakeLoaders());
 
     const result = await repository.getObservations(10);
 
@@ -58,7 +53,7 @@ describe('createSeriesRepository', () => {
   });
 
   it('reports locked cells for the requested series only', async () => {
-    const repository = createRepository(fakeLoaders());
+    const repository = createSeriesRepository(fakeLoaders());
 
     const child = await repository.getObservations(10);
     const parent = await repository.getObservations(1);
@@ -69,7 +64,7 @@ describe('createSeriesRepository', () => {
   });
 
   it('returns an empty list for a series without observations', async () => {
-    const repository = createRepository(fakeLoaders());
+    const repository = createSeriesRepository(fakeLoaders());
 
     const result = await repository.getObservations(999);
 
@@ -78,7 +73,7 @@ describe('createSeriesRepository', () => {
 
   it('loads and indexes the observation tables once for all series', async () => {
     const loaders = fakeLoaders();
-    const repository = createRepository(loaders);
+    const repository = createSeriesRepository(loaders);
 
     await Promise.all([
       repository.getObservations(10),
@@ -95,7 +90,7 @@ describe('createSeriesRepository', () => {
       .fn<TableLoaders['loadObservations']>()
       .mockRejectedValueOnce(new Error('network down'))
       .mockResolvedValue([{ FK_SERIES: 10, TX_PERIOD: '2011-01' }]);
-    const repository = createRepository(fakeLoaders({ loadObservations }));
+    const repository = createSeriesRepository(fakeLoaders({ loadObservations }));
 
     await expect(repository.getObservations(10)).rejects.toThrow(
       'network down'
@@ -107,7 +102,7 @@ describe('createSeriesRepository', () => {
   });
 
   it('serves the JSON files of the assignment by default', async () => {
-    const repository = createRepository(jsonTableLoaders);
+    const repository = createSeriesRepository(jsonTableLoaders);
 
     const tree = await repository.getSeriesTree();
     const result = await repository.getObservations(1007747);

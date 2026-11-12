@@ -9,7 +9,7 @@ import {
 } from './repository/index.ts';
 
 const queryClient = createQueryClient();
-const repository = createSeriesRepository(queryClient);
+const repository = createSeriesRepository();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

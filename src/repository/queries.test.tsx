@@ -1,51 +1,16 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { buildSeriesTree } from '../domain/index.ts';
-import {
-  RepositoryProvider,
-  useObservations,
-  useSeriesTree,
-} from './RepositoryContext.ts';
-import type { SeriesObservations, SeriesRepository } from './types.ts';
-
-function observationsOf(seriesId: number): SeriesObservations {
-  return { seriesId, observations: [], isLocked: () => false };
-}
-
-function fakeRepository(overrides: Partial<SeriesRepository> = {}) {
-  return {
-    getSeriesTree: vi.fn(async () => buildSeriesTree([], [])),
-    getObservations: vi.fn(async (seriesId: number) =>
-      observationsOf(seriesId)
-    ),
-    ...overrides,
-  } satisfies SeriesRepository;
-}
-
-function wrapperFor(repository: SeriesRepository) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-  });
-
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return (
-      <QueryClientProvider client={queryClient}>
-        <RepositoryProvider value={repository}>{children}</RepositoryProvider>
-      </QueryClientProvider>
-    );
-  };
-}
+import { describe, expect, it } from 'vitest';
+import { useObservations, useSeriesTree } from './queries.ts';
+import { fakeRepository, providersFor } from './testing.tsx';
 
 describe('useSeriesTree', () => {
-  it('is pending first and then returns the tree', async () => {
+  it('is loading first and then returns the tree', async () => {
     const { result } = renderHook(() => useSeriesTree(), {
-      wrapper: wrapperFor(fakeRepository()),
+      wrapper: providersFor(fakeRepository()),
     });
 
-    expect(result.current.isPending).toBe(true);
+    expect(result.current.isLoading).toBe(true);
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.rootIds).toEqual([]);
   });
@@ -55,39 +20,46 @@ describe('useSeriesTree', () => {
       getSeriesTree: () => Promise.reject(new Error('boom')),
     });
     const { result } = renderHook(() => useSeriesTree(), {
-      wrapper: wrapperFor(repository),
+      wrapper: providersFor(repository),
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.message).toBe('boom');
   });
+
+  it('fails clearly when the repository provider is missing', () => {
+    expect(() => renderHook(() => useSeriesTree())).toThrow(
+      'RepositoryProvider is missing'
+    );
+  });
 });
 
 describe('useObservations', () => {
-  it('requests nothing while no series is selected', () => {
+  it('requests nothing and is not loading while no series is selected', () => {
     const repository = fakeRepository();
     const { result } = renderHook(() => useObservations(null), {
-      wrapper: wrapperFor(repository),
+      wrapper: providersFor(repository),
     });
 
-    expect(result.current.fetchStatus).toBe('idle');
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.data).toBeUndefined();
     expect(repository.getObservations).not.toHaveBeenCalled();
   });
 
   it('loads the observations of the selected series', async () => {
     const { result } = renderHook(() => useObservations(10), {
-      wrapper: wrapperFor(fakeRepository()),
+      wrapper: providersFor(fakeRepository()),
     });
 
-    expect(result.current.isPending).toBe(true);
+    expect(result.current.isLoading).toBe(true);
     await waitFor(() => expect(result.current.data?.seriesId).toBe(10));
   });
 
-  it('is pending again when another series is selected', async () => {
+  it('is loading again when another series is selected', async () => {
     const { result, rerender } = renderHook(
       ({ seriesId }) => useObservations(seriesId),
       {
-        wrapper: wrapperFor(fakeRepository()),
+        wrapper: providersFor(fakeRepository()),
         initialProps: { seriesId: 10 },
       }
     );
@@ -95,7 +67,8 @@ describe('useObservations', () => {
 
     rerender({ seriesId: 20 });
 
-    expect(result.current.isPending).toBe(true);
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.data).toBeUndefined();
     await waitFor(() => expect(result.current.data?.seriesId).toBe(20));
   });
 
@@ -103,7 +76,7 @@ describe('useObservations', () => {
     const repository = fakeRepository();
     const { result, rerender } = renderHook(
       ({ seriesId }) => useObservations(seriesId),
-      { wrapper: wrapperFor(repository), initialProps: { seriesId: 10 } }
+      { wrapper: providersFor(repository), initialProps: { seriesId: 10 } }
     );
     await waitFor(() => expect(result.current.data?.seriesId).toBe(10));
     rerender({ seriesId: 20 });
