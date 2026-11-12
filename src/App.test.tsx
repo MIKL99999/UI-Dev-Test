@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App.tsx';
-import { buildSeriesTree } from './domain/index.ts';
-import type {
-  SeriesObservations,
-  SeriesRepository,
+import { formatPeriod, formatQuantity } from './components/format.ts';
+import observations from './data/tblObservations.json';
+import series from './data/tblSeries.json';
+import {
+  buildSeriesTree,
+  QUANTITY_COLUMNS,
+  type Observation,
+} from './domain/index.ts';
+import {
+  createSeriesRepository,
+  type SeriesObservations,
+  type SeriesRepository,
 } from './repository/index.ts';
 import {
   deferred,
@@ -48,6 +56,14 @@ function rowsFor(seriesId: number): SeriesObservations {
     })),
   };
 }
+
+/** The heading of the series shown in the content pane. */
+const seriesHeading = (name: string) =>
+  screen.findByRole('heading', { level: 2, name });
+
+/** Data rows of the observations grid, without the header row. */
+const gridRows = () =>
+  within(screen.getByRole('table')).getAllByRole('row').slice(1);
 
 function renderApp(overrides: Partial<SeriesRepository> = {}) {
   const repository = fakeRepository({
@@ -99,7 +115,8 @@ describe('App', () => {
 
     await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
 
-    expect(await screen.findByText('2 monthly observations')).toBeTruthy();
+    expect(await seriesHeading('[US]')).toBeTruthy();
+    expect(gridRows()).toHaveLength(2);
     expect(repository.getObservations).toHaveBeenCalledWith(2);
   });
 
@@ -117,7 +134,7 @@ describe('App', () => {
     // The first step loads at once, the last one after the pause.
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
 
-    expect(await screen.findByText('4 monthly observations')).toBeTruthy();
+    expect(await seriesHeading('[R4]')).toBeTruthy();
     expect(repository.getObservations).toHaveBeenCalledWith(2);
     expect(repository.getObservations).not.toHaveBeenCalledWith(3);
   });
@@ -129,11 +146,11 @@ describe('App', () => {
         seriesId === 2 ? slow.promise : Promise.resolve(rowsFor(seriesId)),
     });
     await user.click(await screen.findByRole('treeitem', { name: '[CA]' }));
-    const shown = await screen.findByText('1 monthly observations');
+    const shown = await seriesHeading('[CA]');
 
     await user.click(screen.getByRole('treeitem', { name: '[US]' }));
 
-    expect(screen.getByText('1 monthly observations')).toBe(shown);
+    expect(screen.getByRole('heading', { level: 2, name: '[CA]' })).toBe(shown);
     expect(shown.closest('[aria-busy]')?.getAttribute('aria-busy')).toBe(
       'true'
     );
@@ -141,7 +158,7 @@ describe('App', () => {
 
     slow.resolve(rowsFor(2));
 
-    const next = await screen.findByText('2 monthly observations');
+    const next = await seriesHeading('[US]');
     expect(next.closest('[aria-busy]')?.getAttribute('aria-busy')).toBe(
       'false'
     );
@@ -164,7 +181,7 @@ describe('App', () => {
 
     await user.click(screen.getByRole('button', { name: 'Retry' }));
 
-    expect(await screen.findByText('2 monthly observations')).toBeTruthy();
+    expect(await seriesHeading('[US]')).toBeTruthy();
   });
 
   it('clears an observations error when another series is selected', async () => {
@@ -178,7 +195,40 @@ describe('App', () => {
 
     await user.click(screen.getByRole('treeitem', { name: '[CA]' }));
 
-    expect(await screen.findByText('1 monthly observations')).toBeTruthy();
+    expect(await seriesHeading('[CA]')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the 36 months of a series from the JSON files as stored', async () => {
+    // Tall enough for every row, so the virtualized grid renders them all.
+    mockElementSize(640, 2000);
+    const repository = createSeriesRepository();
+    render(<App />, { wrapper: providersFor(repository) });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('treeitem', { name: '[US]' }));
+    await seriesHeading('[US]');
+
+    const usId = series.find((row) => row.TX_DESCRIPTION === '[US]')?.KY_ID;
+    const expected = observations
+      .filter((row: Observation) => row.FK_SERIES === usId)
+      .sort((a, b) => a.TX_PERIOD.localeCompare(b.TX_PERIOD))
+      .map((row: Observation) => [
+        formatPeriod(row.TX_PERIOD),
+        ...QUANTITY_COLUMNS.map((column) => {
+          const value = row[column];
+          return value == null ? 'NULL' : formatQuantity(value);
+        }),
+      ]);
+    const shown = gridRows().map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    );
+
+    expect(shown).toHaveLength(36);
+    expect(shown[0]?.[0]).toBe('Mar 2010');
+    expect(shown[35]?.[0]).toBe('Feb 2013');
+    expect(shown).toEqual(expected);
   });
 });

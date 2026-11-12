@@ -4,6 +4,7 @@ import { useDeferredValue, useState } from 'react';
 import { AppLayout } from './components/AppLayout.tsx';
 import { AsyncBoundary } from './components/AsyncBoundary.tsx';
 import { EmptyState } from './components/EmptyState.tsx';
+import { ObservationsGrid } from './components/ObservationsGrid.tsx';
 import { SeriesTree } from './components/SeriesTree.tsx';
 import { useObservations, useSeriesTree } from './repository/index.ts';
 
@@ -52,7 +53,7 @@ function App() {
                 isSwitching && 'opacity-50'
               )}
             >
-              <ObservationsSummary seriesId={shownId} />
+              <SeriesDetails seriesId={shownId} />
             </div>
           </AsyncBoundary>
         )
@@ -71,12 +72,24 @@ function SeriesNavigator(props: SeriesNavigatorProps) {
   return <SeriesTree tree={tree} {...props} />;
 }
 
-/** Placeholder for the observations grid, which replaces it later. */
-function ObservationsSummary({ seriesId }: { seriesId: number }) {
+/** Description of the series above the grid of its monthly observations. */
+function SeriesDetails({ seriesId }: { seriesId: number }) {
+  // The navigator has already loaded the tree, so this reads the cache.
+  const { data: tree } = useSeriesTree();
   const { data } = useObservations(seriesId);
 
   return (
-    <EmptyState>{data.observations.length} monthly observations</EmptyState>
+    <section className="flex h-full flex-col">
+      <h2 className="border-b border-border px-4 py-3 font-semibold">
+        {tree.getSeries(seriesId)?.TX_DESCRIPTION}
+      </h2>
+      {data.observations.length === 0 ? (
+        <EmptyState>No observations</EmptyState>
+      ) : (
+        // A new key per series starts the grid scrolled to the top.
+        <ObservationsGrid key={seriesId} data={data} />
+      )}
+    </section>
   );
 }
 
