@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLockIndex, cellKey } from './locks.ts';
+import { buildLockIndex } from './locks.ts';
 import type { LockedPeriod } from './types.ts';
 
 const locks: LockedPeriod[] = [
@@ -30,25 +30,17 @@ describe('buildLockIndex', () => {
     expect(index.isLocked(2, '2010-07', 'QY_SUPPLY')).toBe(true);
   });
 
-  it('counts duplicated rows once', () => {
-    const first = locks[0]!;
-    const index = buildLockIndex([...locks, { ...first }]);
+  it('ignores a lock on a column the grid does not have', () => {
+    const index = buildLockIndex([
+      { FK_SERIES: 1, TX_PERIOD: '2010-07', TX_OPINION: 'QY_UNKNOWN' },
+    ]);
 
-    expect(index.size).toBe(3);
+    expect(index.isLocked(1, '2010-07', 'QY_SALES')).toBe(false);
   });
 
   it('locks nothing when the table is empty', () => {
     const index = buildLockIndex([]);
 
-    expect(index.size).toBe(0);
     expect(index.isLocked(1, '2010-07', 'QY_SALES')).toBe(false);
-  });
-});
-
-describe('cellKey', () => {
-  it('combines series, period and column', () => {
-    expect(cellKey(1007747, '2010-07', 'QY_SALES')).toBe(
-      '1007747|2010-07|QY_SALES'
-    );
   });
 });

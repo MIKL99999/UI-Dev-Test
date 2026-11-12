@@ -1,3 +1,4 @@
+import { EMPTY, groupBy } from './groupBy.ts';
 import type { Observation } from './types.ts';
 
 export interface ObservationIndex {
@@ -8,33 +9,24 @@ export interface ObservationIndex {
   getBySeries(seriesId: number): readonly Observation[];
 }
 
-const NO_OBSERVATIONS: readonly Observation[] = Object.freeze([]);
-
 /**
- * Groups tblObservations by series in a single pass and sorts each group by
- * period. `TX_PERIOD` is `YYYY-MM`, so plain string comparison is
- * chronological. The source rows are not copied or mutated.
+ * Groups tblObservations by series and sorts each group by period, once.
+ * Lookups afterwards are O(1). The source rows are not copied or mutated.
+ *
+ * `TX_PERIOD` must be `YYYY-MM` with a leading zero in the month, as in the
+ * assignment data: that is what makes plain string comparison chronological.
  */
 export function indexObservations(
   observations: readonly Observation[]
 ): ObservationIndex {
-  const bySeries = new Map<number, Observation[]>();
-
-  for (const observation of observations) {
-    const group = bySeries.get(observation.FK_SERIES);
-    if (group) {
-      group.push(observation);
-    } else {
-      bySeries.set(observation.FK_SERIES, [observation]);
-    }
-  }
+  const bySeries = groupBy(observations, (row) => row.FK_SERIES);
 
   for (const group of bySeries.values()) {
     group.sort(comparePeriods);
   }
 
   return {
-    getBySeries: (seriesId) => bySeries.get(seriesId) ?? NO_OBSERVATIONS,
+    getBySeries: (seriesId) => bySeries.get(seriesId) ?? EMPTY,
   };
 }
 

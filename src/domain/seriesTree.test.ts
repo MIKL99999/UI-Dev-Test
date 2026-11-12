@@ -88,6 +88,53 @@ describe('buildSeriesTree', () => {
     expect(tree.getChildIds(1)).toEqual([10]);
   });
 
+  it('reports nothing unreachable for consistent data', () => {
+    const tree = buildSeriesTree(series, hierarchy);
+
+    expect(tree.unreachableSeriesIds).toEqual([]);
+  });
+
+  it('reports a series that has no hierarchy link', () => {
+    const tree = buildSeriesTree(
+      [...series, { KY_ID: 300, TX_DESCRIPTION: 'No link' }],
+      hierarchy
+    );
+
+    expect(tree.unreachableSeriesIds).toEqual([300]);
+    expect(tree.skippedLinks).toEqual([]);
+  });
+
+  it('reports a series whose link was skipped, with its descendants', () => {
+    const tree = buildSeriesTree(
+      [...series, { KY_ID: 400, TX_DESCRIPTION: 'Child of 102' }],
+      [
+        ...hierarchy.filter((link) => link.FK_SERIES !== 102),
+        { FK_SERIES: 102, FK_PARENT_SERIES: 777 },
+        { FK_SERIES: 400, FK_PARENT_SERIES: 102 },
+      ]
+    );
+
+    expect(tree.unreachableSeriesIds).toEqual([102, 400]);
+  });
+
+  it('reports series that only link to each other in a cycle', () => {
+    const tree = buildSeriesTree(
+      [
+        ...series,
+        { KY_ID: 500, TX_DESCRIPTION: 'Cycle A' },
+        { KY_ID: 501, TX_DESCRIPTION: 'Cycle B' },
+      ],
+      [
+        ...hierarchy,
+        { FK_SERIES: 500, FK_PARENT_SERIES: 501 },
+        { FK_SERIES: 501, FK_PARENT_SERIES: 500 },
+      ]
+    );
+
+    expect(tree.unreachableSeriesIds).toEqual([500, 501]);
+    expect(tree.rootIds).toEqual([2, 1]);
+  });
+
   it('does not mutate its input', () => {
     const seriesBefore = structuredClone(series);
     const hierarchyBefore = structuredClone(hierarchy);
